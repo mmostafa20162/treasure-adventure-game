@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>Treasure Adventure Game</title>
@@ -25,7 +25,7 @@
     }
   }
   *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
+  html,body{margin:0;padding:0;overflow-x:hidden}
   body{background:var(--bg);color:var(--ink);font-family:"Nunito",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
   button,[role="button"],input,select{font-family:inherit}
   button{min-height:48px}
@@ -46,7 +46,7 @@
   .pname{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
   .hearts{display:flex;gap:2px}
   .hearts svg{width:17px;height:17px}
-  .hud-mid{display:flex;gap:8px;align-items:center}
+  .hud-mid{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
   .stat{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 11px;font-weight:800;font-size:13px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
   .stat svg{width:15px;height:15px}
   .stat.has-key{background:#e9b949;color:#231a00}
@@ -92,7 +92,7 @@
   .status.err{color:var(--danger)}
   .status.ok{color:var(--teal-dark)}
   /* Touch controls */
-  .touch{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px 14px;pointer-events:none}
+  .touch{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px 14px;pointer-events:none;z-index:60}
   .stage.playing .touch{display:flex}
   .joy{width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.35);position:relative;pointer-events:auto;touch-action:none;flex:none}
   .joy-knob{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.85);position:absolute;left:33px;top:33px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
@@ -113,12 +113,13 @@
   .touch-label.p1-label{background:rgba(15,118,110,.92)}
   .touch-label.p2-label{background:rgba(224,90,58,.95)}
   /* Online play = one player per phone: each phone shows ONLY its own
-     player's controls. Host phone: only P1's teal set — P2's coral set is
-     gone entirely. Guest phone: only P2's coral set — P1's set is gone.
+     player's controls. Host phone: only P1's teal set. Guest phone: only
+     P2's coral set. Which side is visible is decided ONLY by the game's
+     JS (applyRoleControls, inline styles, re-asserted every frame) —
+     CSS never hides a side, so the two can never fight and leave the
+     joining player with no controls at all.
      The one visible set stretches full-width like a normal one-player
      phone layout: move stick on the left, ATTACK + BOMB on the right. */
-  .stage.is-guest .touch-side.p1-side{display:none}
-  .stage.is-host .touch-side.p2-side{display:none}
   .stage.is-host .touch,.stage.is-guest .touch{justify-content:space-between}
   .stage.is-host .touch-side.p1-side{flex:1 1 auto;width:100%;justify-content:space-between}
   .stage.is-guest .touch-side.p2-side{flex:1 1 auto;width:100%;justify-content:space-between;flex-direction:row-reverse}
@@ -162,7 +163,7 @@
   .center{text-align:center}
   .note{font-size:13px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:12px}
   /* Stage action buttons (fullscreen + kiss) — visible during play */
-  .stage-actions{position:absolute;top:10px;right:10px;display:flex;gap:8px;z-index:8}
+  .stage-actions{position:absolute;top:10px;right:10px;display:flex;gap:8px;z-index:8;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 20px)}
   .stage-action-btn{min-height:44px;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 6px 16px rgba(0,0,0,.28)}
   .stage-action-btn:active{transform:scale(.96)}
   .btn-fs{background:rgba(255,255,255,.94);color:#102a3d}
@@ -188,6 +189,19 @@
   :fullscreen .stage{border-radius:0 0 12px 12px}
   :fullscreen canvas{max-height:calc(100vh - 90px);object-fit:contain}
   :-webkit-full-screen .wrap{max-width:none}
+  /* Fullscreen: pin the touch controls and the stage action buttons to
+     the SCREEN itself (position:fixed), not to the stage box. Stage
+     geometry, canvas letterboxing or any page overflow can then never
+     push a player's move stick / ATTACK / BOMB off the visible screen —
+     this is the layout the two phones actually play in. */
+  :fullscreen .touch, :-webkit-full-screen .touch{
+    position:fixed;left:0;right:0;bottom:0;z-index:80;
+    padding:0 14px max(14px, env(safe-area-inset-bottom));
+  }
+  :fullscreen .stage-actions, :-webkit-full-screen .stage-actions{
+    position:fixed;top:10px;right:10px;z-index:81;
+  }
+  :fullscreen .hud{flex-wrap:wrap;row-gap:8px}
 </style>
 </head>
 <body>
@@ -229,6 +243,7 @@
           <p>Keep this page open. The adventure starts the moment they join.</p>
         </div>
         <div class="status" id="lobbyStatus"></div>
+        <p class="note center" style="margin-top:10px">Game build 9 · Before you play, check both phones show <strong>Build 9</strong> here. If one phone shows a different build, close that tab completely and open the link again — it's holding an old copy of the game.</p>
       </div>
     </div>
 
@@ -338,6 +353,7 @@
         <li><span class="num">1</span><span><strong>Player 1</strong> taps <em>Create a room</em> and gets a 4-letter code.</span></li>
         <li><span class="num">2</span><span><strong>Player 2</strong> opens this same page on their phone, types the code, taps <em>Join room</em>. Her phone then shows <strong>only her own</strong> coral P2 controls — move stick, ATTACK and BOMB. Your phone shows only your teal P1 controls. Neither phone shows the other player's buttons.</span></li>
         <li><span class="num">3</span><span><strong>You're live.</strong> <span class="txt">You see each other move and fight in real time. If the connection drops, finish solo — your partner is taken over by the game.</span></span></li>
+        <li><span class="num">4</span><span><strong>Same build on both phones.</strong> <span class="txt">The start panel shows a build number — both phones must match (this is Build 9). A phone on an older build can join the room but may not show its controls; close its tab fully and reopen the link to update it.</span></span></li>
       </ol>
       <p class="note">Live play uses a direct phone-to-phone connection (WebRTC via PeerJS) — no account, no sign-up. Both phones just need internet.</p>
     </section>
@@ -561,6 +577,7 @@ function setDisp(el, v){ if(el && el.style.display !== v) el.style.display = v; 
 function applyRoleControls(){
   if(!touchEl) return;
   if(!G.running){ setDisp(touchEl, 'none'); return; }
+  if(stage && !stage.classList.contains('playing')) stage.classList.add('playing');
   setDisp(touchEl, 'flex');
   if(mode === 'guest'){ setDisp(p1SideEl, 'none'); setDisp(p2SideEl, 'flex'); }
   else if(mode === 'host'){ setDisp(p1SideEl, 'flex'); setDisp(p2SideEl, 'none'); }
@@ -699,7 +716,16 @@ document.getElementById('btnJoin').addEventListener('click', function(){
   peer.on('open', function(){
     conn = peer.connect(PREFIX + code, {reliable:true});
     var joined = false;
-    conn.on('open', function(){ joined = true; myIndex = 1; setStatus('Connected! Starting…', 'ok'); });
+    conn.on('open', function(){
+      joined = true; myIndex = 1;
+      setStatus('Connected! Starting…', 'ok');
+      // Start Player 2's game RIGHT NOW, on her own phone, the moment the
+      // connection opens — her coral move stick, ATTACK and BOMB appear
+      // immediately and are hers alone. The host's 'names' and 'state'
+      // messages then just sync names and the world into the game she is
+      // already in; her controls never wait on a network message arriving.
+      if(mode !== 'guest') startGame('guest');
+    });
     conn.on('data', function(d){
       if(!d) return;
       if(d.t === 'names'){
