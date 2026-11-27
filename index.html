@@ -121,6 +121,33 @@
   .big-emoji{font-size:52px;text-align:center;line-height:1;margin-bottom:6px}
   .center{text-align:center}
   .note{font-size:13px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:12px}
+  /* Stage action buttons (fullscreen + kiss) — visible during play */
+  .stage-actions{position:absolute;top:10px;right:10px;display:flex;gap:8px;z-index:8}
+  .stage-action-btn{min-height:44px;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+  .stage-action-btn:active{transform:scale(.96)}
+  .btn-fs{background:rgba(255,255,255,.94);color:#102a3d}
+  .btn-kiss{background:#e5486c;color:#fff}
+  .btn-kiss-toolbar{background:#e5486c !important;color:#fff !important;border-color:#e5486c !important}
+  /* Kiss burst */
+  .kiss-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+  .kiss-particle{position:absolute;bottom:38%;transform:translate(-50%,0);pointer-events:none;animation:kissFloat 2.4s ease-out forwards;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.25);will-change:transform,opacity}
+  @keyframes kissFloat{
+    0%{opacity:0;transform:translate(-50%,20px) scale(.5) rotate(0deg)}
+    12%{opacity:1;transform:translate(calc(-50% + var(--dx,0px)*.25),-30px) scale(1.15) rotate(var(--rot,0deg))}
+    100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-260px) scale(1) rotate(var(--rot,0deg))}
+  }
+  .kiss-banner{position:absolute;top:52px;left:50%;transform:translateX(-50%);background:#e5486c;color:#fff;font-family:"Baloo 2";font-weight:800;font-size:18px;padding:10px 18px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.3);z-index:10;pointer-events:none;white-space:nowrap;animation:kissBanner 2.6s ease forwards}
+  @keyframes kissBanner{0%{opacity:0;transform:translateX(-50%) translateY(-8px) scale(.9)}15%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+  @media (prefers-reduced-motion: reduce){
+    .kiss-particle{animation-duration:.8s}
+    .kiss-banner{animation-duration:1.2s}
+  }
+  /* Fullscreen: let the game use the whole screen */
+  :fullscreen{background:var(--bg)}
+  :fullscreen .wrap{max-width:none;padding:8px}
+  :fullscreen .stage{border-radius:0 0 12px 12px}
+  :fullscreen canvas{max-height:calc(100vh - 90px);object-fit:contain}
+  :-webkit-full-screen .wrap{max-width:none}
 </style>
 </head>
 <body>
@@ -129,7 +156,7 @@
   <div class="intro">
     <div>
       <h1>Fight side by side.<br><span>Reach the treasure together.</span></h1>
-      <p>One island, two adventurers, a cave full of monsters — and a chest that only opens when you both make it there. Play live on two phones with a room code, or start solo and your partner is played by the game.</p>
+      <p>One island, two adventurers, a cave full of tougher monsters — and a chest that only opens when you both make it there. Beat the Boss Crab to unseal the golden key, survive the second wave, then open the chest together. Play live on two phones with a room code, go fullscreen, and send a kiss mid-game with the 💋 button.</p>
     </div>
     <div class="legend">
       <span class="chip"><span class="dot" style="background:#14b8a6"></span> Adventurer 1</span>
@@ -186,7 +213,7 @@
       </span>
       <span class="stat" title="Monsters left">
         <svg viewBox="0 0 24 24" fill="#7ee2a0"><path d="M12 3c5 0 8 3.6 8 8.2 0 2.5-1 4-2 5.8-.3.6-1.2.5-1.5-.1-.4-.9-1-1.4-1.8-1.4s-1.3.6-1.7 1.4c-.3.6-1.2.7-1.5.1-.4-.8-1-1.3-1.8-1.3s-1.4.5-1.8 1.3c-.3.6-1.2.5-1.5-.1C5 15.2 4 13.7 4 11.2 4 6.6 7 3 12 3Z"/><circle cx="9" cy="11" r="1.4" fill="#0a1f30"/><circle cx="15" cy="11" r="1.4" fill="#0a1f30"/></svg>
-        <span id="foes">8</span>
+        <span id="foes">16</span>
       </span>
       <span class="stat" id="timer">0:00</span>
     </div>
@@ -203,6 +230,11 @@
   <div class="stage" id="stage">
     <canvas id="game" width="960" height="600"></canvas>
     <div class="toast" id="toast"></div>
+    <div class="stage-actions">
+      <button class="stage-action-btn btn-fs" id="btnFsStage" type="button" aria-label="Toggle fullscreen">⛶ Fullscreen</button>
+      <button class="stage-action-btn btn-kiss" id="btnKissStage" type="button" aria-label="Send a kiss">💋 Kiss her</button>
+    </div>
+    <div class="kiss-layer" id="kissLayer" aria-hidden="true"></div>
 
     <!-- Touch controls -->
     <div class="touch" aria-hidden="false">
@@ -228,6 +260,8 @@
       </div>
     </div>
   <div class="toolbar">
+    <button class="btn btn-ghost" id="btnFullscreen" type="button">⛶ Fullscreen</button>
+    <button class="btn btn-ghost btn-kiss-toolbar" id="btnKiss" type="button">💋 Send a kiss</button>
     <button class="btn btn-ghost" id="btnRestart" type="button">Restart adventure</button>
     <button class="btn btn-ghost" id="btnSound" type="button">Sound: On</button>
     <button class="btn btn-ghost" id="btnEnd" type="button">End &amp; back to start</button>
@@ -246,7 +280,8 @@
     <section class="card">
       <h3>The quest</h3>
       <ul class="quest">
-        <li><span class="qico" style="background:#fdf3d7"><svg viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2.4" stroke-linecap="round"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5 20 2M16.5 5.5l3 3"/></svg></span><span><strong>Find the golden key</strong> <span class="txt">— guarded at the moon shrine, top-middle of the island.</span></span></li>
+        <li><span class="qico" style="background:#fdf3d7"><svg viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2.4" stroke-linecap="round"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5 20 2M16.5 5.5l3 3"/></svg></span><span><strong>Beat the Boss Crab, then get the golden key</strong> <span class="txt">— the key at the moon shrine (top-middle) stays sealed until the boss in the cave falls. Watch out: a second wave of slimes arrives halfway through, reviving a partner now takes a full 3 seconds, and hearts are rarer.</span></span></li>
+        <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Fullscreen &amp; a kiss, anytime</strong> <span class="txt">— tap ⛶ Fullscreen (top-right of the game, or below it) to play full-screen. Tap 💋 Kiss her mid-game and a burst of hearts and kisses fills both phones at once.</span></span></li>
         <li><span class="qico" style="background:#fde3dc"><svg viewBox="0 0 24 24" fill="#e05a3a"><path d="M12 3c5 0 8 3.6 8 8.2 0 2.5-1 4-2 5.8-.3.6-1.2.5-1.5-.1-.4-.9-1-1.4-1.8-1.4s-1.3.6-1.7 1.4c-.3.6-1.2.7-1.5.1-.4-.8-1-1.3-1.8-1.3s-1.4.5-1.8 1.3c-.3.6-1.2.5-1.5-.1C5 15.2 4 13.7 4 11.2 4 6.6 7 3 12 3Z"/></svg></span><span><strong>Fight together</strong> <span class="txt">— slimes chase whoever is closest. If your partner falls, stand next to them to bring them back.</span></span></li>
         <li><span class="qico" style="background:#d9f2e4"><svg viewBox="0 0 24 24" fill="#147a68"><path d="M4 10a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z"/><path d="M4 12h16M12 12v3"/><path d="M3 8c1.5-3 5-5 9-5s7.5 2 9 5H3Z"/></svg></span><span><strong>Open the chest together</strong> <span class="txt">— both of you must stand at the treasure chest in the cave, top-right, with the key.</span></span></li>
         <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Controls</strong> <span class="txt">— phone: left thumbstick + ATTACK button. Computer: <kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd> to move, <kbd>Space</kbd> to attack. Player 2 on one keyboard: <kbd>I J K L</kbd> + <kbd>Enter</kbd>.</span></span></li>
@@ -312,7 +347,7 @@ var KEY_POS = {x:480, y:78};
 function freshState(){
   return {
     running:false, over:false, won:false, startTime:0, elapsed:0,
-    coins:0, foesBeaten:0, hasKey:false, keyTaken:false,
+    coins:0, foesBeaten:0, hasKey:false, keyTaken:false, bossDefeated:false, reinforcementsSpawned:false,
     players:[
       {x:80,y:520,hp:5,maxHp:5,face:1,attackCd:0,swing:0,down:false,revive:0,name:'Adventurer 1',color:'#0f766e',shirt:'#14b8a6',skin:'#e8b98a',hair:'#3b2a1e'},
       {x:150,y:520,hp:5,maxHp:5,face:-1,attackCd:0,swing:0,down:false,revive:0,name:'Adventurer 2',color:'#e05a3a',shirt:'#f0765a',skin:'#c98d64',hair:'#17110c'}
@@ -323,21 +358,31 @@ function freshState(){
 var G = freshState();
 
 function spawnWorld(){
+  // Harder, longer adventure: more monsters, tougher slimes, a much tougher boss,
+  // and the golden key stays sealed at the shrine until the Boss Crab falls.
   G.enemies = [
-    {x:300,y:110,hp:2,maxHp:2,r:17,speed:1.05,type:'slime',hitCd:0,flash:0},
-    {x:640,y:110,hp:2,maxHp:2,r:17,speed:1.1,type:'slime',hitCd:0,flash:0},
-    {x:480,y:230,hp:3,maxHp:3,r:18,speed:1.0,type:'slime',hitCd:0,flash:0},
-    {x:200,y:330,hp:2,maxHp:2,r:17,speed:1.15,type:'slime',hitCd:0,flash:0},
-    {x:760,y:280,hp:3,maxHp:3,r:18,speed:1.0,type:'slime',hitCd:0,flash:0},
-    {x:520,y:390,hp:2,maxHp:2,r:17,speed:1.2,type:'slime',hitCd:0,flash:0},
-    {x:120,y:180,hp:2,maxHp:2,r:17,speed:1.05,type:'slime',hitCd:0,flash:0},
-    {x:820,y:150,hp:6,maxHp:6,r:27,speed:0.8,type:'boss',hitCd:0,flash:0}
+    {x:300,y:110,hp:4,maxHp:4,r:17,speed:1.25,type:'slime',hitCd:0,flash:0},
+    {x:640,y:110,hp:4,maxHp:4,r:17,speed:1.3,type:'slime',hitCd:0,flash:0},
+    {x:480,y:230,hp:5,maxHp:5,r:18,speed:1.2,type:'slime',hitCd:0,flash:0},
+    {x:200,y:330,hp:4,maxHp:4,r:17,speed:1.35,type:'slime',hitCd:0,flash:0},
+    {x:760,y:280,hp:5,maxHp:5,r:18,speed:1.2,type:'slime',hitCd:0,flash:0},
+    {x:520,y:390,hp:4,maxHp:4,r:17,speed:1.4,type:'slime',hitCd:0,flash:0},
+    {x:120,y:180,hp:4,maxHp:4,r:17,speed:1.25,type:'slime',hitCd:0,flash:0},
+    {x:380,y:90,hp:4,maxHp:4,r:17,speed:1.3,type:'slime',hitCd:0,flash:0},
+    {x:90,y:420,hp:5,maxHp:5,r:18,speed:1.25,type:'slime',hitCd:0,flash:0},
+    {x:880,y:380,hp:5,maxHp:5,r:18,speed:1.3,type:'slime',hitCd:0,flash:0},
+    {x:250,y:240,hp:4,maxHp:4,r:17,speed:1.35,type:'slime',hitCd:0,flash:0},
+    {x:680,y:480,hp:4,maxHp:4,r:17,speed:1.3,type:'slime',hitCd:0,flash:0},
+    {x:430,y:330,hp:5,maxHp:5,r:18,speed:1.2,type:'slime',hitCd:0,flash:0},
+    {x:590,y:60,hp:4,maxHp:4,r:17,speed:1.35,type:'slime',hitCd:0,flash:0},
+    {x:150,y:60,hp:4,maxHp:4,r:17,speed:1.25,type:'slime',hitCd:0,flash:0},
+    {x:820,y:150,hp:14,maxHp:14,r:27,speed:0.95,type:'boss',hitCd:0,flash:0}
   ];
   G.pickups = [];
-  var coinSpots = [[240,90],[420,150],[700,90],[90,250],[330,390],[620,330],[860,430],[480,540],[200,470],[740,490],[560,240],[380,60]];
+  var coinSpots = [[240,90],[420,150],[700,90],[90,250],[330,390],[620,330],[860,430],[480,540],[200,470],[740,490],[560,240],[380,60],[110,520],[900,90],[310,480],[650,200]];
   coinSpots.forEach(function(s){ G.pickups.push({x:s[0],y:s[1],kind:'coin',taken:false,bob:Math.random()*6}); });
-  [[300,300],[660,470],[560,140]].forEach(function(s){ G.pickups.push({x:s[0],y:s[1],kind:'heart',taken:false,bob:Math.random()*6}); });
-  if(!G.keyTaken) G.pickups.push({x:KEY_POS.x,y:KEY_POS.y,kind:'key',taken:false,bob:0});
+  [[300,300],[660,470]].forEach(function(s){ G.pickups.push({x:s[0],y:s[1],kind:'heart',taken:false,bob:Math.random()*6}); });
+  // No key pickup yet — it appears at the moon shrine only after the boss is beaten.
 }
 
 /* ============ Input ============ */
@@ -424,7 +469,7 @@ function startGame(m){
   stage.classList.add('playing');
   try{ stage.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){}
   syncNames();
-  toast(m === 'guest' ? 'Connected! You are ' + G.players[1].name : 'Adventure started — find the golden key!', 2600);
+  toast(m === 'guest' ? 'Connected! You are ' + G.players[1].name : 'Adventure started — beat the Boss Crab to unseal the golden key!', 3000);
 }
 
 function endGame(won){
@@ -477,7 +522,11 @@ document.getElementById('btnCreate').addEventListener('click', function(){
       startGame('host');
       conn.send({t:'names', n1:G.players[0].name, n2:G.players[1].name});
     });
-    conn.on('data', function(d){ if(d && d.t === 'input') remoteInput = d; });
+    conn.on('data', function(d){
+      if(!d) return;
+      if(d.t === 'input') remoteInput = d;
+      if(d.t === 'kiss') triggerKiss(true);
+    });
     conn.on('close', function(){ if(G.running){ toast('Partner disconnected — the game takes over their adventurer', 3000); mode = 'solo'; } });
   });
   peer.on('error', function(err){
@@ -509,6 +558,7 @@ document.getElementById('btnJoin').addEventListener('click', function(){
         endGame(d.won);
       }
       if(d.t === 'toast') toast(d.msg, 2400);
+      if(d.t === 'kiss') triggerKiss(true);
     });
     conn.on('close', function(){ if(G.running){ toast('Host disconnected', 2600); backToLobby(); } });
     setTimeout(function(){ if(!joined) setStatus('No room found with that code — check it and try again.', 'err'); }, 9000);
@@ -524,13 +574,13 @@ function snapshot(){
     players: G.players.map(function(p){ return {x:Math.round(p.x),y:Math.round(p.y),hp:p.hp,face:p.face,swing:p.swing,down:p.down,revive:p.revive}; }),
     enemies: G.enemies.map(function(e){ return {x:Math.round(e.x),y:Math.round(e.y),hp:e.hp,maxHp:e.maxHp,r:e.r,type:e.type,flash:e.flash}; }),
     pickups: G.pickups.map(function(p){ return {x:p.x,y:p.y,kind:p.kind,taken:p.taken,bob:p.bob}; }),
-    coins:G.coins, hasKey:G.hasKey, foesBeaten:G.foesBeaten, elapsed:G.elapsed
+    coins:G.coins, hasKey:G.hasKey, foesBeaten:G.foesBeaten, elapsed:G.elapsed, bossDefeated:G.bossDefeated
   };
 }
 function applySnapshot(d){
   d.players.forEach(function(sp,i){ var p = G.players[i]; if(!p) return; p.x=sp.x; p.y=sp.y; p.hp=sp.hp; p.face=sp.face; p.swing=sp.swing; p.down=sp.down; p.revive=sp.revive; });
   G.enemies = d.enemies; G.pickups = d.pickups;
-  G.coins = d.coins; G.hasKey = d.hasKey; G.foesBeaten = d.foesBeaten; G.elapsed = d.elapsed;
+  G.coins = d.coins; G.hasKey = d.hasKey; G.foesBeaten = d.foesBeaten; G.elapsed = d.elapsed; G.bossDefeated = !!d.bossDefeated;
 }
 
 /* ============ AI partner (solo / disconnected) ============ */
@@ -591,7 +641,7 @@ function update(dt){
       var partner = G.players[1-i];
       if(!partner.down && Math.hypot(partner.x-p.x, partner.y-p.y) < 46){
         p.revive += dt;
-        if(p.revive >= 2){ p.down = false; p.hp = 3; p.revive = 0; toast(p.name + ' is back on their feet!', 2000); sKey(); }
+        if(p.revive >= 3){ p.down = false; p.hp = 3; p.revive = 0; toast(p.name + ' is back on their feet!', 2000); sKey(); }
       } else p.revive = Math.max(0, p.revive - dt);
       return;
     }
@@ -621,10 +671,31 @@ function update(dt){
   G.enemies = G.enemies.filter(function(e){ return e.hp > 0 || e.flash > -0.5; });
   var aliveBefore = G.enemies.length;
   G.enemies = G.enemies.filter(function(e){
-    if(e.hp <= 0){ G.foesBeaten++; if(Math.random()<0.35) G.pickups.push({x:e.x,y:e.y,kind:'heart',taken:false,bob:0}); return false; }
+    if(e.hp <= 0){
+      G.foesBeaten++;
+      if(e.type === 'boss' && !G.bossDefeated){
+        G.bossDefeated = true;
+        if(!G.keyTaken && !G.hasKey) G.pickups.push({x:KEY_POS.x,y:KEY_POS.y,kind:'key',taken:false,bob:0});
+        toast('Boss Crab beaten! The golden key is unsealed at the moon shrine!', 3400);
+        if(mode==='host'&&conn&&conn.open) conn.send({t:'toast', msg:'Boss beaten! The golden key is unsealed at the moon shrine!'});
+        sKey();
+      }
+      if(Math.random()<0.22) G.pickups.push({x:e.x,y:e.y,kind:'heart',taken:false,bob:0});
+      return false;
+    }
     return true;
   });
   if(G.enemies.length !== aliveBefore) updateHud();
+  // Reinforcements: halfway through the fight, a second wave rushes in — this adventure takes teamwork and time.
+  if(!G.reinforcementsSpawned && G.foesBeaten >= 7 && G.running){
+    G.reinforcementsSpawned = true;
+    [[160,140,4],[700,340,5],[480,470,4],[860,220,5],[260,360,4]].forEach(function(s){
+      G.enemies.push({x:s[0],y:s[1],hp:s[2],maxHp:s[2],r:17,speed:1.35,type:'slime',hitCd:0,flash:0});
+    });
+    toast('A second wave of slimes rushes in! Stay together!', 3000);
+    if(mode==='host'&&conn&&conn.open) conn.send({t:'toast', msg:'A second wave of slimes rushes in! Stay together!'});
+    updateHud();
+  }
 
   G.enemies.forEach(function(e){
     e.flash = Math.max(0, e.flash - dt*4);
@@ -638,7 +709,7 @@ function update(dt){
       var np = collide(e.x + (tgt.x-e.x)/bd*sp, e.y + (tgt.y-e.y)/bd*sp, e.r);
       e.x = np.x; e.y = np.y;
     } else if(e.hitCd <= 0){
-      e.hitCd = 0.9; tgt.hp -= 1; sHurt();
+      e.hitCd = e.type === 'boss' ? 0.6 : 0.7; tgt.hp -= 1; sHurt();
       if(tgt.hp <= 0){ tgt.hp = 0; tgt.down = true; tgt.revive = 0; toast(tgt.name + ' is down! Stand next to them to revive them.', 2800); }
       updateHud();
     }
@@ -711,6 +782,10 @@ function draw(){
   ctx.beginPath(); ctx.arc(KEY_POS.x, KEY_POS.y, 46, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = 'rgba(255,244,200,.8)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(KEY_POS.x, KEY_POS.y, 46, 0, Math.PI*2); ctx.stroke();
+  if(!G.bossDefeated && !G.hasKey){
+    ctx.fillStyle = '#fff7d6'; ctx.font = '800 11px Nunito'; ctx.textAlign = 'center';
+    ctx.fillText('🔒 KEY SEALED — BEAT THE BOSS', KEY_POS.x, KEY_POS.y + 62);
+  }
   // path dots
   ctx.fillStyle = 'rgba(255,255,255,.20)';
   for(var px=110; px<860; px+=52){ ctx.beginPath(); ctx.arc(px, 545 - (px-110)*0.55, 5, 0, Math.PI*2); ctx.fill(); }
@@ -805,7 +880,7 @@ function drawPlayer(p, idx){
     // revive ring
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(0, 2, 27, 0, Math.PI*2); ctx.stroke();
-    if(p.revive > 0){ ctx.strokeStyle = '#7ee2a0'; ctx.beginPath(); ctx.arc(0, 2, 27, -Math.PI/2, -Math.PI/2 + Math.PI*2*(p.revive/2)); ctx.stroke(); }
+    if(p.revive > 0){ ctx.strokeStyle = '#7ee2a0'; ctx.beginPath(); ctx.arc(0, 2, 27, -Math.PI/2, -Math.PI/2 + Math.PI*2*(p.revive/3)); ctx.stroke(); }
     ctx.fillStyle = '#fff'; ctx.font = '800 11px Nunito'; ctx.textAlign = 'center'; ctx.fillText('DOWN — HELP!', 0, -30);
     ctx.restore(); return;
   }
@@ -887,6 +962,77 @@ document.getElementById('btnSound').addEventListener('click', function(){
   this.textContent = 'Sound: ' + (soundOn ? 'On' : 'Off');
   if(soundOn) sCoin();
 });
+
+/* ============ Fullscreen ============ */
+function isFullscreen(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function updateFsLabels(){
+  var label = isFullscreen() ? '⛶ Exit fullscreen' : '⛶ Fullscreen';
+  var b1 = document.getElementById('btnFullscreen'); if(b1) b1.textContent = label;
+  var b2 = document.getElementById('btnFsStage'); if(b2) b2.textContent = label;
+}
+function toggleFullscreen(){
+  try{
+    if(isFullscreen()){
+      var ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if(ex) ex.call(document);
+    } else {
+      var el = document.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if(req){
+        var p = req.call(el);
+        if(p && p.catch) p.catch(function(){ toast('Fullscreen was blocked — try again with a tap', 2200); });
+      } else {
+        toast('Fullscreen is not supported on this browser', 2200);
+      }
+    }
+  }catch(e){ toast('Fullscreen is not available here', 2200); }
+  setTimeout(updateFsLabels, 300);
+}
+document.addEventListener('fullscreenchange', updateFsLabels);
+document.addEventListener('webkitfullscreenchange', updateFsLabels);
+document.getElementById('btnFullscreen').addEventListener('click', toggleFullscreen);
+document.getElementById('btnFsStage').addEventListener('click', toggleFullscreen);
+
+/* ============ Kiss button 💋 ============ */
+var KISS_EMOJIS = ['❤️','💋','😘','💕','💖','🫦','🥰','💗','❤️','💋','😘','💞'];
+function triggerKiss(fromRemote){
+  var layer = document.getElementById('kissLayer');
+  if(!layer) return;
+  // Banner naming the other player where we know it
+  var banner = document.createElement('div');
+  banner.className = 'kiss-banner';
+  var partnerName = '';
+  try{ partnerName = G.players[myIndex === 0 ? 1 : 0].name || ''; }catch(e){}
+  banner.textContent = fromRemote ? '💋 A kiss for you! ❤️' : ('💋 Kiss sent' + (partnerName ? ' to ' + partnerName : '') + '! ❤️');
+  layer.appendChild(banner);
+  setTimeout(function(){ if(banner.parentNode) banner.parentNode.removeChild(banner); }, 2700);
+  // Burst of hearts & kisses across the middle of the stage
+  for(var i=0;i<26;i++){
+    (function(i){
+      var s = document.createElement('span');
+      s.className = 'kiss-particle';
+      s.textContent = KISS_EMOJIS[Math.floor(Math.random()*KISS_EMOJIS.length)];
+      var left = 18 + Math.random()*64;
+      s.style.left = left + '%';
+      s.style.fontSize = (22 + Math.random()*30) + 'px';
+      s.style.setProperty('--dx', ((Math.random()*220)-110) + 'px');
+      s.style.setProperty('--rot', ((Math.random()*36)-18) + 'deg');
+      s.style.animationDelay = (Math.random()*0.45) + 's';
+      layer.appendChild(s);
+      setTimeout(function(){ if(s.parentNode) s.parentNode.removeChild(s); }, 3400);
+    })(i);
+  }
+  // Little kiss melody
+  beep(784,.1,'sine',.07); setTimeout(function(){beep(988,.1,'sine',.07);},110); setTimeout(function(){beep(1318,.18,'sine',.07);},220);
+}
+function sendKiss(){
+  triggerKiss(false);
+  // Send it to her phone too, whichever side hosts
+  try{ if(conn && conn.open) conn.send({t:'kiss'}); }catch(e){}
+  if(!G.running) toast('💋 Kiss sent! Start the adventure and use it mid-game too', 2400);
+}
+document.getElementById('btnKiss').addEventListener('click', sendKiss);
+document.getElementById('btnKissStage').addEventListener('click', sendKiss);
 document.getElementById('inputCode').addEventListener('keydown', function(e){ if(e.key === 'Enter') document.getElementById('btnJoin').click(); });
 
 /* init */
