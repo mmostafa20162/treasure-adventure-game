@@ -98,6 +98,13 @@
   .joy-knob{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.85);position:absolute;left:33px;top:33px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
   .attack-btn{width:84px;height:84px;border-radius:50%;background:var(--coral);border:3px solid rgba(255,255,255,.55);color:#fff;font-weight:800;font-family:"Baloo 2";font-size:15px;pointer-events:auto;touch-action:none;box-shadow:0 8px 20px rgba(0,0,0,.3);flex:none}
   .attack-btn:active{background:#c94a2e}
+  .touch-actions{display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
+  .bomb-btn{width:64px;height:64px;border-radius:50%;background:#23232b;border:3px solid rgba(255,255,255,.6);color:#fff;font-weight:800;font-family:"Baloo 2";font-size:13px;pointer-events:auto;touch-action:none;box-shadow:0 8px 20px rgba(0,0,0,.35);flex:none}
+  .bomb-btn:active{background:#000}
+  .btn-bomb{background:#23232b !important;color:#fff !important;border-color:#23232b !important}
+  .btn-upgrade{background:var(--gold-bg) !important;color:var(--ink) !important;border-color:var(--gold) !important}
+  .stat.weapon{background:#e9b949;color:#231a00}
+  button:disabled{opacity:.55;cursor:not-allowed}
   @media (hover:hover) and (pointer:fine){ .touch{display:none !important} }
   /* Toast */
   .toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(8,25,36,.92);color:#fff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;z-index:5}
@@ -156,7 +163,7 @@
   <div class="intro">
     <div>
       <h1>Fight side by side.<br><span>Reach the treasure together.</span></h1>
-      <p>One island, two adventurers, a cave full of tougher monsters — and a chest that only opens when you both make it there. Beat the Boss Crab to unseal the golden key, survive the second wave, then open the chest together. Play live on two phones with a room code, go fullscreen, and send a kiss mid-game with the 💋 button.</p>
+      <p>One island, two adventurers, a cave full of tougher monsters — and a chest that only opens when you both make it there. Beat the Boss Crab to unseal the golden key, survive the second wave, then open the chest together. Now you have real firepower: spend the coins you collect on a stronger team sword (up to a golden blade that hits 4× harder), and drop bombs to blast everything around you when a wave swarms you. Play live on two phones with a room code, go fullscreen, and send a kiss mid-game with the 💋 button.</p>
     </div>
     <div class="legend">
       <span class="chip"><span class="dot" style="background:#14b8a6"></span> Adventurer 1</span>
@@ -215,6 +222,8 @@
         <svg viewBox="0 0 24 24" fill="#7ee2a0"><path d="M12 3c5 0 8 3.6 8 8.2 0 2.5-1 4-2 5.8-.3.6-1.2.5-1.5-.1-.4-.9-1-1.4-1.8-1.4s-1.3.6-1.7 1.4c-.3.6-1.2.7-1.5.1-.4-.8-1-1.3-1.8-1.3s-1.4.5-1.8 1.3c-.3.6-1.2.5-1.5-.1C5 15.2 4 13.7 4 11.2 4 6.6 7 3 12 3Z"/><circle cx="9" cy="11" r="1.4" fill="#0a1f30"/><circle cx="15" cy="11" r="1.4" fill="#0a1f30"/></svg>
         <span id="foes">16</span>
       </span>
+      <span class="stat weapon" id="swordStat" title="Team sword — upgrade it with coins">⚔️ <span id="swordLabel">Sword Lv 1 · Dmg 1</span></span>
+      <span class="stat" id="bombStat" title="Bombs — blast everything around you">💣 <span id="bombLabel">× 2</span></span>
       <span class="stat" id="timer">0:00</span>
     </div>
     <div class="hud-player right">
@@ -232,6 +241,7 @@
     <div class="toast" id="toast"></div>
     <div class="stage-actions">
       <button class="stage-action-btn btn-fs" id="btnFsStage" type="button" aria-label="Toggle fullscreen">⛶ Fullscreen</button>
+      <button class="stage-action-btn btn-bomb" id="btnBombStage" type="button" aria-label="Drop a bomb">💣 Bomb</button>
       <button class="stage-action-btn btn-kiss" id="btnKissStage" type="button" aria-label="Send a kiss">💋 Kiss her</button>
     </div>
     <div class="kiss-layer" id="kissLayer" aria-hidden="true"></div>
@@ -239,7 +249,10 @@
     <!-- Touch controls -->
     <div class="touch" aria-hidden="false">
       <div class="joy" id="joy"><div class="joy-knob" id="joyKnob"></div></div>
-      <button class="attack-btn" id="attackBtn" type="button">ATTACK</button>
+      <div class="touch-actions">
+        <button class="bomb-btn" id="bombBtn" type="button">💣 BOMB</button>
+        <button class="attack-btn" id="attackBtn" type="button">ATTACK</button>
+      </div>
     </div>
 
   </div>
@@ -261,6 +274,8 @@
     </div>
   <div class="toolbar">
     <button class="btn btn-ghost" id="btnFullscreen" type="button">⛶ Fullscreen</button>
+    <button class="btn btn-ghost btn-bomb" id="btnBomb" type="button">💣 Bomb</button>
+    <button class="btn btn-ghost btn-upgrade" id="btnUpgrade" type="button">⚔️ Upgrade sword — 6 coins</button>
     <button class="btn btn-ghost btn-kiss-toolbar" id="btnKiss" type="button">💋 Send a kiss</button>
     <button class="btn btn-ghost" id="btnRestart" type="button">Restart adventure</button>
     <button class="btn btn-ghost" id="btnSound" type="button">Sound: On</button>
@@ -282,9 +297,11 @@
       <ul class="quest">
         <li><span class="qico" style="background:#fdf3d7"><svg viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2.4" stroke-linecap="round"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5 20 2M16.5 5.5l3 3"/></svg></span><span><strong>Beat the Boss Crab, then get the golden key</strong> <span class="txt">— the key at the moon shrine (top-middle) stays sealed until the boss in the cave falls. Watch out: a second wave of slimes arrives halfway through, reviving a partner now takes a full 3 seconds, and hearts are rarer.</span></span></li>
         <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Fullscreen &amp; a kiss, anytime</strong> <span class="txt">— tap ⛶ Fullscreen (top-right of the game, or below it) to play full-screen. Tap 💋 Kiss her mid-game and a burst of hearts and kisses fills both phones at once.</span></span></li>
+        <li><span class="qico" style="background:#fdf3d7"><svg viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2.2" stroke-linecap="round"><path d="M4 20 16.5 7.5M14 4l6 6-3.5 1L14 8.5 14 4Z"/><path d="M3 21l2-5 3 3-5 2Z"/></svg></span><span><strong>Weapons: upgrade your sword with coins</strong> <span class="txt">— coins now drop from beaten monsters too. Tap ⚔️ Upgrade sword (or press <kbd>U</kbd>) to raise the whole team's sword: Lv 2 hits for 2, Lv 3 for 3, and the Lv 4 golden sword hits for 4 — monsters and the Boss Crab melt much faster. Costs 6, then 12, then 18 coins.</span></span></li>
+        <li><span class="qico" style="background:#e8e8ee"><svg viewBox="0 0 24 24" fill="#23232b"><circle cx="10" cy="14" r="7"/><path d="M14 8c1-2 3-3 5-3" stroke="#b8860b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span><span><strong>Bombs: blast the swarm</strong> <span class="txt">— tap 💣 Bomb (or press <kbd>B</kbd>) to deal 4 damage to every monster within a big radius around you and knock them back. You each start with 2 bombs; beaten monsters sometimes drop more (max 5 each), and hearts now drop a little more often too.</span></span></li>
         <li><span class="qico" style="background:#fde3dc"><svg viewBox="0 0 24 24" fill="#e05a3a"><path d="M12 3c5 0 8 3.6 8 8.2 0 2.5-1 4-2 5.8-.3.6-1.2.5-1.5-.1-.4-.9-1-1.4-1.8-1.4s-1.3.6-1.7 1.4c-.3.6-1.2.7-1.5.1-.4-.8-1-1.3-1.8-1.3s-1.4.5-1.8 1.3c-.3.6-1.2.5-1.5-.1C5 15.2 4 13.7 4 11.2 4 6.6 7 3 12 3Z"/></svg></span><span><strong>Fight together</strong> <span class="txt">— slimes chase whoever is closest. If your partner falls, stand next to them to bring them back.</span></span></li>
         <li><span class="qico" style="background:#d9f2e4"><svg viewBox="0 0 24 24" fill="#147a68"><path d="M4 10a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z"/><path d="M4 12h16M12 12v3"/><path d="M3 8c1.5-3 5-5 9-5s7.5 2 9 5H3Z"/></svg></span><span><strong>Open the chest together</strong> <span class="txt">— both of you must stand at the treasure chest in the cave, top-right, with the key.</span></span></li>
-        <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Controls</strong> <span class="txt">— phone: left thumbstick + ATTACK button. Computer: <kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd> to move, <kbd>Space</kbd> to attack. Player 2 on one keyboard: <kbd>I J K L</kbd> + <kbd>Enter</kbd>.</span></span></li>
+        <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Controls</strong> <span class="txt">— phone: left thumbstick + ATTACK and 💣 BOMB buttons. Computer: <kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd> to move, <kbd>Space</kbd> to attack, <kbd>B</kbd> for a bomb, <kbd>U</kbd> to upgrade the sword. Player 2 on one keyboard: <kbd>I J K L</kbd> + <kbd>Enter</kbd> to attack, <kbd>M</kbd> for a bomb.</span></span></li>
       </ul>
     </section>
   </div>
@@ -328,6 +345,8 @@ var sHit  = function(){ beep(160,.08,'sawtooth',.07); };
 var sHurt = function(){ beep(110,.14,'sawtooth',.08); };
 var sKey  = function(){ beep(660,.09,'triangle',.08); setTimeout(function(){beep(990,.14,'triangle',.08);},90); };
 var sWin  = function(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.16,'triangle',.08);}, i*130); }); };
+var sBomb = function(){ beep(70,.35,'sawtooth',.12); setTimeout(function(){beep(50,.3,'square',.1);},40); };
+var sUpgrade = function(){ [440,587,880,1174].forEach(function(f,i){ setTimeout(function(){beep(f,.12,'triangle',.08);}, i*70); }); };
 
 /* ============ World ============ */
 var WALLS = [
@@ -344,13 +363,19 @@ var TREES = [
 var CHEST = {x:872, y:64, r:30};
 var KEY_POS = {x:480, y:78};
 
+var UPGRADE_COSTS = [6, 12, 18]; // Lv1->2, Lv2->3, Lv3->4 (golden sword, dmg 4)
+var BOMB_DAMAGE = 4, BOMB_RADIUS = 145, MAX_BOMBS = 5;
+function swordDamage(){ return G.weaponLevel; }
+function nextUpgradeCost(){ return G.weaponLevel >= 4 ? null : UPGRADE_COSTS[G.weaponLevel - 1]; }
+
 function freshState(){
   return {
     running:false, over:false, won:false, startTime:0, elapsed:0,
     coins:0, foesBeaten:0, hasKey:false, keyTaken:false, bossDefeated:false, reinforcementsSpawned:false,
+    weaponLevel:1, explosions:[], shake:0,
     players:[
-      {x:80,y:520,hp:5,maxHp:5,face:1,attackCd:0,swing:0,down:false,revive:0,name:'Adventurer 1',color:'#0f766e',shirt:'#14b8a6',skin:'#e8b98a',hair:'#3b2a1e'},
-      {x:150,y:520,hp:5,maxHp:5,face:-1,attackCd:0,swing:0,down:false,revive:0,name:'Adventurer 2',color:'#e05a3a',shirt:'#f0765a',skin:'#c98d64',hair:'#17110c'}
+      {x:80,y:520,hp:5,maxHp:5,face:1,attackCd:0,swing:0,down:false,revive:0,bombs:2,bombCd:0,name:'Adventurer 1',color:'#0f766e',shirt:'#14b8a6',skin:'#e8b98a',hair:'#3b2a1e'},
+      {x:150,y:520,hp:5,maxHp:5,face:-1,attackCd:0,swing:0,down:false,revive:0,bombs:2,bombCd:0,name:'Adventurer 2',color:'#e05a3a',shirt:'#f0765a',skin:'#c98d64',hair:'#17110c'}
     ],
     enemies:[], pickups:[]
   };
@@ -389,9 +414,13 @@ function spawnWorld(){
 var keys = {};
 var joyVec = {x:0,y:0};
 var attackQueued = false;
+var bombQueued = false;
+var upgradeQueued = false;
 document.addEventListener('keydown', function(e){
   keys[e.key.toLowerCase()] = true;
   if(e.key === ' ') { attackQueued = true; e.preventDefault(); }
+  if(e.key.toLowerCase() === 'b') bombQueued = true;
+  if(e.key.toLowerCase() === 'u') upgradeQueued = true;
   if(['arrowup','arrowdown','arrowleft','arrowright'].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
 });
 document.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; });
@@ -415,7 +444,8 @@ function localInput(playerIdx){
   var len = Math.hypot(dx,dy);
   if(len > 1){ dx/=len; dy/=len; }
   var atk = attackQueued || !!keys[' '] || (playerIdx===1 && !!keys['enter']);
-  return {dx:dx, dy:dy, attack:atk};
+  var bomb = bombQueued || (playerIdx===1 && !!keys['m']);
+  return {dx:dx, dy:dy, attack:atk, bomb:bomb, upgrade:upgradeQueued};
 }
 
 /* Joystick */
@@ -436,6 +466,8 @@ function localInput(playerIdx){
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   var ab = document.getElementById('attackBtn');
   ab.addEventListener('pointerdown', function(e){ e.preventDefault(); attackQueued = true; });
+  var bb = document.getElementById('bombBtn');
+  if(bb) bb.addEventListener('pointerdown', function(e){ e.preventDefault(); bombQueued = true; });
 })();
 
 /* ============ Networking (PeerJS / WebRTC) ============ */
@@ -469,7 +501,7 @@ function startGame(m){
   stage.classList.add('playing');
   try{ stage.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){}
   syncNames();
-  toast(m === 'guest' ? 'Connected! You are ' + G.players[1].name : 'Adventure started — beat the Boss Crab to unseal the golden key!', 3000);
+  toast(m === 'guest' ? 'Connected! You are ' + G.players[1].name : 'Adventure started — collect coins to upgrade your sword, press B / 💣 for a bomb, and beat the Boss Crab to unseal the golden key!', 3400);
 }
 
 function endGame(won){
@@ -525,6 +557,8 @@ document.getElementById('btnCreate').addEventListener('click', function(){
     conn.on('data', function(d){
       if(!d) return;
       if(d.t === 'input') remoteInput = d;
+      if(d.t === 'bomb') remoteInput = {dx:remoteInput.dx||0, dy:remoteInput.dy||0, attack:false, bomb:true};
+      if(d.t === 'upgrade') tryUpgrade(1);
       if(d.t === 'kiss') triggerKiss(true);
     });
     conn.on('close', function(){ if(G.running){ toast('Partner disconnected — the game takes over their adventurer', 3000); mode = 'solo'; } });
@@ -571,25 +605,68 @@ document.getElementById('btnJoin').addEventListener('click', function(){
 
 function snapshot(){
   return { t:'state',
-    players: G.players.map(function(p){ return {x:Math.round(p.x),y:Math.round(p.y),hp:p.hp,face:p.face,swing:p.swing,down:p.down,revive:p.revive}; }),
+    players: G.players.map(function(p){ return {x:Math.round(p.x),y:Math.round(p.y),hp:p.hp,face:p.face,swing:p.swing,down:p.down,revive:p.revive,bombs:p.bombs,bombCd:p.bombCd}; }),
     enemies: G.enemies.map(function(e){ return {x:Math.round(e.x),y:Math.round(e.y),hp:e.hp,maxHp:e.maxHp,r:e.r,type:e.type,flash:e.flash}; }),
     pickups: G.pickups.map(function(p){ return {x:p.x,y:p.y,kind:p.kind,taken:p.taken,bob:p.bob}; }),
-    coins:G.coins, hasKey:G.hasKey, foesBeaten:G.foesBeaten, elapsed:G.elapsed, bossDefeated:G.bossDefeated
+    explosions: G.explosions.map(function(x){ return {x:Math.round(x.x),y:Math.round(x.y),age:x.age}; }),
+    coins:G.coins, hasKey:G.hasKey, foesBeaten:G.foesBeaten, elapsed:G.elapsed, bossDefeated:G.bossDefeated, weaponLevel:G.weaponLevel
   };
 }
 function applySnapshot(d){
-  d.players.forEach(function(sp,i){ var p = G.players[i]; if(!p) return; p.x=sp.x; p.y=sp.y; p.hp=sp.hp; p.face=sp.face; p.swing=sp.swing; p.down=sp.down; p.revive=sp.revive; });
+  d.players.forEach(function(sp,i){ var p = G.players[i]; if(!p) return; p.x=sp.x; p.y=sp.y; p.hp=sp.hp; p.face=sp.face; p.swing=sp.swing; p.down=sp.down; p.revive=sp.revive; if(typeof sp.bombs==='number') p.bombs=sp.bombs; if(typeof sp.bombCd==='number') p.bombCd=sp.bombCd; });
   G.enemies = d.enemies; G.pickups = d.pickups;
+  if(d.explosions) G.explosions = d.explosions;
   G.coins = d.coins; G.hasKey = d.hasKey; G.foesBeaten = d.foesBeaten; G.elapsed = d.elapsed; G.bossDefeated = !!d.bossDefeated;
+  if(d.weaponLevel) G.weaponLevel = d.weaponLevel;
+}
+
+/* ============ Weapons & bombs ============ */
+function broadcastToast(msg){
+  if(mode==='host'&&conn&&conn.open){ try{ conn.send({t:'toast', msg:msg}); }catch(e){} }
+}
+function tryUpgrade(byIdx){
+  if(!G.running) { toast('Start the adventure first — then upgrade your sword with coins', 2400); return false; }
+  if(mode === 'guest'){ try{ if(conn&&conn.open) conn.send({t:'upgrade'}); }catch(e){} toast('Upgrade requested…', 1200); return true; }
+  var cost = nextUpgradeCost();
+  if(cost === null){ toast('⚔️ Your sword is already the golden Lv 4 blade — max power!', 2400); return false; }
+  if(G.coins < cost){ toast('Need ' + cost + ' coins to upgrade the sword — you have ' + G.coins + '. Beat monsters, they drop coins!', 2600); return false; }
+  G.coins -= cost; G.weaponLevel++;
+  var names = {2:'Steel Sword',3:'Knight Sword',4:'✨ GOLDEN SWORD ✨'};
+  var msg = '⚔️ Sword upgraded to Lv ' + G.weaponLevel + ' (' + (names[G.weaponLevel]||'') + ') — damage ' + swordDamage() + ' per hit for both of you!';
+  toast(msg, 3000); broadcastToast(msg); sUpgrade(); updateHud();
+  return true;
+}
+function dropBomb(p, idx){
+  if(p.down) return;
+  if(p.bombCd > 0) return;
+  if(p.bombs <= 0){ if(idx === myIndex || mode==='solo') toast('💣 No bombs left — beaten monsters sometimes drop more', 2200); p.bombCd = 0.6; return; }
+  p.bombs--; p.bombCd = 1.2;
+  G.explosions.push({x:p.x, y:p.y, age:0});
+  G.shake = 0.35;
+  sBomb();
+  G.enemies.forEach(function(e){
+    var d = Math.hypot(e.x-p.x, e.y-p.y);
+    if(d < BOMB_RADIUS + e.r){
+      e.hp -= BOMB_DAMAGE; e.flash = 1;
+      var kb = d || 1;
+      var np = collide(e.x + (e.x-p.x)/kb*44, e.y + (e.y-p.y)/kb*44, e.r);
+      e.x = np.x; e.y = np.y;
+    }
+  });
+  var msg = '💣 ' + p.name + ' dropped a bomb!';
+  if(idx === myIndex || mode !== 'guest') toast(msg, 1600);
+  broadcastToast(msg);
+  updateHud();
 }
 
 /* ============ AI partner (solo / disconnected) ============ */
 function aiInput(me, partner){
-  var dx = 0, dy = 0, attack = false;
-  if(me.down) return {dx:0,dy:0,attack:false};
-  // nearest living enemy
-  var target = null, best = 1e9;
-  G.enemies.forEach(function(e){ var d = Math.hypot(e.x-me.x, e.y-me.y); if(d < best){ best = d; target = e; } });
+  var dx = 0, dy = 0, attack = false, bomb = false;
+  if(me.down) return {dx:0,dy:0,attack:false,bomb:false};
+  // nearest living enemy — and bomb the swarm when surrounded
+  var target = null, best = 1e9, nearCount = 0;
+  G.enemies.forEach(function(e){ var d = Math.hypot(e.x-me.x, e.y-me.y); if(d < 115) nearCount++; if(d < best){ best = d; target = e; } });
+  if(nearCount >= 3 && me.bombs > 0 && me.bombCd <= 0) bomb = true;
   if(target && best < 190){
     if(best > 38){ dx = (target.x-me.x)/best; dy = (target.y-me.y)/best; }
     else attack = true;
@@ -607,7 +684,7 @@ function aiInput(me, partner){
     if(dc > 44 && fp < 260){ dx = (CHEST.x-me.x)/dc; dy = (CHEST.y-me.y)/dc; }
     else if(fp > 70){ dx = (partner.x-me.x)/fp; dy = (partner.y-me.y)/fp; }
   }
-  return {dx:dx, dy:dy, attack:attack};
+  return {dx:dx, dy:dy, attack:attack, bomb:bomb};
 }
 
 /* ============ Game update (host / solo authority) ============ */
@@ -632,10 +709,22 @@ function update(dt){
   // same-device second keyboard player can override AI when keys pressed
   if(mode === 'solo' && (keys['i']||keys['j']||keys['k']||keys['l']||keys['enter'])) inputs[1] = localInput(1);
 
+  // Team sword upgrade (either player can spend the shared coins)
+  if((inputs[0] && inputs[0].upgrade) || (inputs[1] && inputs[1].upgrade)) tryUpgrade(0);
+  upgradeQueued = false;
+  if(mode === 'host') remoteInput.upgrade = false;
+
+  // Explosions age out + screen shake decays
+  G.explosions.forEach(function(x){ x.age += dt; });
+  G.explosions = G.explosions.filter(function(x){ return x.age < 0.5; });
+  G.shake = Math.max(0, (G.shake||0) - dt);
+
   G.players.forEach(function(p, i){
     var inp = inputs[i];
     p.attackCd = Math.max(0, p.attackCd - dt);
+    p.bombCd = Math.max(0, (p.bombCd||0) - dt);
     p.swing = Math.max(0, p.swing - dt*4);
+    if(inp.bomb) dropBomb(p, i);
     if(p.down){
       // check revive by partner
       var partner = G.players[1-i];
@@ -657,7 +746,7 @@ function update(dt){
       var hx = p.x + p.face*34, hy = p.y;
       G.enemies.forEach(function(e){
         if(Math.hypot(e.x-hx, e.y-hy) < e.r + 26){
-          e.hp -= 1; e.flash = 1; sHit();
+          e.hp -= swordDamage(); e.flash = 1; sHit();
           var kb = Math.hypot(e.x-p.x, e.y-p.y) || 1;
           var np2 = collide(e.x + (e.x-p.x)/kb*16, e.y + (e.y-p.y)/kb*16, e.r);
           e.x = np2.x; e.y = np2.y;
@@ -666,6 +755,8 @@ function update(dt){
     }
   });
   attackQueued = false;
+  bombQueued = false;
+  if(mode === 'host') remoteInput.bomb = false;
 
   // enemies
   G.enemies = G.enemies.filter(function(e){ return e.hp > 0 || e.flash > -0.5; });
@@ -680,7 +771,12 @@ function update(dt){
         if(mode==='host'&&conn&&conn.open) conn.send({t:'toast', msg:'Boss beaten! The golden key is unsealed at the moon shrine!'});
         sKey();
       }
-      if(Math.random()<0.22) G.pickups.push({x:e.x,y:e.y,kind:'heart',taken:false,bob:0});
+      // Drops: hearts a little more often now, plus coins to fund sword upgrades and spare bombs
+      var roll = Math.random();
+      if(roll < 0.34) G.pickups.push({x:e.x,y:e.y,kind:'heart',taken:false,bob:0});
+      else if(roll < 0.62) G.pickups.push({x:e.x,y:e.y,kind:'coin',taken:false,bob:0});
+      else if(roll < 0.78) G.pickups.push({x:e.x,y:e.y,kind:'bomb',taken:false,bob:0});
+      if(e.type === 'boss') G.pickups.push({x:e.x+24,y:e.y,kind:'bomb',taken:false,bob:0});
       return false;
     }
     return true;
@@ -724,6 +820,7 @@ function update(dt){
       if(!p.down && Math.hypot(p.x-pk.x, p.y-pk.y) < 30){
         pk.taken = true;
         if(pk.kind === 'coin'){ G.coins++; sCoin(); }
+        if(pk.kind === 'bomb'){ if(p.bombs < MAX_BOMBS){ p.bombs++; toast(p.name + ' picked up a bomb! 💣 × ' + p.bombs, 1600); } else { G.coins += 2; toast('Bomb pouch full — +2 coins instead', 1500); } sKey(); }
         if(pk.kind === 'heart'){ p.hp = Math.min(p.maxHp, p.hp+2); toast(p.name + ' recovered health', 1500); sKey(); }
         if(pk.kind === 'key'){ G.hasKey = true; G.keyTaken = true; sKey(); toast('Golden key found! Head to the treasure cave, top-right.', 3000); if(mode==='host'&&conn&&conn.open) conn.send({t:'toast', msg:'Golden key found! Head to the treasure cave.'}); }
         updateHud();
@@ -765,10 +862,27 @@ function updateHud(){
   document.getElementById('foes').textContent = G.enemies.length;
   document.getElementById('keyLabel').textContent = G.hasKey ? 'Key ✓' : 'No key';
   document.getElementById('keyStat').classList.toggle('has-key', G.hasKey);
+  // Weapons & bombs
+  var swordNames = {1:'Sword',2:'Steel Sword',3:'Knight Sword',4:'Golden Sword'};
+  var sl = document.getElementById('swordLabel');
+  if(sl) sl.textContent = (swordNames[G.weaponLevel]||'Sword') + ' Lv ' + G.weaponLevel + ' · Dmg ' + swordDamage();
+  var me = G.players[mode === 'guest' ? 1 : 0];
+  var bl = document.getElementById('bombLabel');
+  if(bl) bl.textContent = '× ' + (me ? me.bombs : 0);
+  var up = document.getElementById('btnUpgrade');
+  if(up){
+    var cost = nextUpgradeCost();
+    up.textContent = cost === null ? '⚔️ Sword maxed — Golden Lv 4!' : ('⚔️ Upgrade sword — ' + cost + ' coins (Lv ' + G.weaponLevel + ' → ' + (G.weaponLevel+1) + ')');
+    up.disabled = (cost === null);
+  }
+  var bb1 = document.getElementById('btnBomb'); if(bb1) bb1.textContent = '💣 Bomb (× ' + (me ? me.bombs : 0) + ')';
+  var bb2 = document.getElementById('btnBombStage'); if(bb2) bb2.textContent = '💣 Bomb × ' + (me ? me.bombs : 0);
+  var bb3 = document.getElementById('bombBtn'); if(bb3) bb3.textContent = '💣 ' + (me ? me.bombs : 0);
 }
 setInterval(function(){ document.getElementById('timer').textContent = fmtTime(G.elapsed); }, 500);
 
 function draw(){
+  if(G.shake > 0){ ctx.save(); ctx.translate((Math.random()-0.5)*10*G.shake*3, (Math.random()-0.5)*10*G.shake*3); }
   // island base
   var g = ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,'#1d5c46'); g.addColorStop(.55,'#2a7a54'); g.addColorStop(1,'#c9b078');
@@ -823,6 +937,13 @@ function draw(){
       ctx.beginPath(); ctx.moveTo(pk.x, pk.y+8+bobY);
       ctx.bezierCurveTo(pk.x-13, pk.y-3+bobY, pk.x-7, pk.y-13+bobY, pk.x, pk.y-5+bobY);
       ctx.bezierCurveTo(pk.x+7, pk.y-13+bobY, pk.x+13, pk.y-3+bobY, pk.x, pk.y+8+bobY); ctx.fill();
+    } else if(pk.kind === 'bomb'){
+      ctx.fillStyle = '#23232b'; ctx.beginPath(); ctx.arc(pk.x, pk.y+2+bobY, 10, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#4a4a55'; ctx.beginPath(); ctx.arc(pk.x-3, pk.y-1+bobY, 3.5, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pk.x+4, pk.y-6+bobY); ctx.quadraticCurveTo(pk.x+9, pk.y-12+bobY, pk.x+13, pk.y-10+bobY); ctx.stroke();
+      ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(pk.x+14, pk.y-10+bobY, 2.6, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 10px Nunito'; ctx.textAlign='center'; ctx.fillText('BOMB', pk.x, pk.y + 26);
     } else if(pk.kind === 'key'){
       ctx.save(); ctx.translate(pk.x, pk.y+bobY); ctx.rotate(-0.6);
       ctx.strokeStyle = '#e9b949'; ctx.lineWidth = 4;
@@ -839,6 +960,19 @@ function draw(){
   // players (draw P2 first)
   drawPlayer(G.players[1], 1);
   drawPlayer(G.players[0], 0);
+  // explosions (expanding fireball + ring, fading)
+  (G.explosions||[]).forEach(function(x){
+    var t = Math.min(1, x.age / 0.5);
+    var r = 20 + t * BOMB_RADIUS;
+    ctx.save();
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(x.x, x.y, r*0.72, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fb8500'; ctx.beginPath(); ctx.arc(x.x, x.y, r*0.45, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(x.x, x.y, r, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  });
+  if(G.shake > 0) ctx.restore();
 }
 function roundRect(x,y,w,h,r){
   ctx.beginPath();
@@ -905,9 +1039,12 @@ function drawPlayer(p, idx){
   // eyes
   ctx.fillStyle = '#1c1710';
   ctx.beginPath(); ctx.arc(-4 + p.face*1.5, -11, 1.6, 0, Math.PI*2); ctx.arc(4 + p.face*1.5, -11, 1.6, 0, Math.PI*2); ctx.fill();
-  // sword in hand
-  ctx.strokeStyle = '#d7dde3'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  // sword in hand — blade turns steel, then gold as the team sword levels up
+  var bladeColors = ['#d7dde3','#aeb9c4','#ffd23f','#ffe45e'];
+  ctx.strokeStyle = bladeColors[Math.min(4, G.weaponLevel||1)-1]; ctx.lineWidth = G.weaponLevel >= 3 ? 4.5 : 3.5; ctx.lineCap = 'round';
+  if(G.weaponLevel >= 4){ ctx.shadowColor = '#e9b949'; ctx.shadowBlur = 10; }
   ctx.beginPath(); ctx.moveTo(p.face*12, 6); ctx.lineTo(p.face*24, p.swing > 0 ? -6 : 12); ctx.stroke();
+  ctx.shadowBlur = 0;
   ctx.strokeStyle = '#7c4a1e'; ctx.beginPath(); ctx.moveTo(p.face*10, 8); ctx.lineTo(p.face*13, 5); ctx.stroke();
   // name
   ctx.fillStyle = 'rgba(6,25,20,.72)';
@@ -935,8 +1072,9 @@ function loop(now){
     guestSendTimer += dt;
     if(guestSendTimer > 0.05){
       guestSendTimer = 0;
-      try{ conn.send({t:'input', dx:localInput(1).dx, dy:localInput(1).dy, attack:attackQueued}); }catch(e){}
-      attackQueued = false;
+      var li = localInput(1);
+      try{ conn.send({t:'input', dx:li.dx, dy:li.dy, attack:attackQueued, bomb:bombQueued, upgrade:upgradeQueued}); }catch(e){}
+      attackQueued = false; bombQueued = false; upgradeQueued = false;
     }
     G.elapsed += dt;
   }
@@ -962,6 +1100,22 @@ document.getElementById('btnSound').addEventListener('click', function(){
   this.textContent = 'Sound: ' + (soundOn ? 'On' : 'Off');
   if(soundOn) sCoin();
 });
+
+/* ============ Bomb & upgrade buttons ============ */
+function queueBomb(){
+  if(!G.running){ toast('Start the adventure first — bombs are for the monsters!', 2200); return; }
+  bombQueued = true;
+  // Guest: also send straight away so it feels instant
+  if(mode === 'guest' && conn && conn.open){ try{ conn.send({t:'bomb'}); }catch(e){} } // input loop also carries the flag; the bomb cooldown prevents a double blast
+}
+function queueUpgrade(){
+  if(mode === 'guest'){ tryUpgrade(1); return; }
+  if(!G.running){ toast('Start the adventure first — then upgrade your sword with coins', 2400); return; }
+  upgradeQueued = true;
+}
+document.getElementById('btnBomb').addEventListener('click', queueBomb);
+document.getElementById('btnBombStage').addEventListener('click', queueBomb);
+document.getElementById('btnUpgrade').addEventListener('click', queueUpgrade);
 
 /* ============ Fullscreen ============ */
 function isFullscreen(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
