@@ -243,7 +243,7 @@
           <p>Keep this page open. The adventure starts the moment they join.</p>
         </div>
         <div class="status" id="lobbyStatus"></div>
-        <p class="note center" style="margin-top:10px">Game build 9 · Before you play, check both phones show <strong>Build 9</strong> here. If one phone shows a different build, close that tab completely and open the link again — it's holding an old copy of the game.</p>
+        <p class="note center" style="margin-top:10px">Game build 10 · Before you play, check both phones show <strong>Build 10</strong> here. If one phone shows a different build, close that tab completely and open the link again — it's holding an old copy of the game.</p>
       </div>
     </div>
 
@@ -353,7 +353,7 @@
         <li><span class="num">1</span><span><strong>Player 1</strong> taps <em>Create a room</em> and gets a 4-letter code.</span></li>
         <li><span class="num">2</span><span><strong>Player 2</strong> opens this same page on their phone, types the code, taps <em>Join room</em>. Her phone then shows <strong>only her own</strong> coral P2 controls — move stick, ATTACK and BOMB. Your phone shows only your teal P1 controls. Neither phone shows the other player's buttons.</span></li>
         <li><span class="num">3</span><span><strong>You're live.</strong> <span class="txt">You see each other move and fight in real time. If the connection drops, finish solo — your partner is taken over by the game.</span></span></li>
-        <li><span class="num">4</span><span><strong>Same build on both phones.</strong> <span class="txt">The start panel shows a build number — both phones must match (this is Build 9). A phone on an older build can join the room but may not show its controls; close its tab fully and reopen the link to update it.</span></span></li>
+        <li><span class="num">4</span><span><strong>Same build on both phones.</strong> <span class="txt">The start panel shows a build number — both phones must match (this is Build 10). A phone on an older build can join the room but may not show its controls; close its tab fully and reopen the link to update it.</span></span></li>
       </ol>
       <p class="note">Live play uses a direct phone-to-phone connection (WebRTC via PeerJS) — no account, no sign-up. Both phones just need internet.</p>
     </section>
@@ -602,6 +602,33 @@ function setStatus(msg, cls){
 }
 function peerAvailable(){ return typeof window.Peer !== 'undefined'; }
 
+/* PeerJS options shared by host and guest.
+   The old code used PeerJS defaults: a single STUN server and no reliable
+   relay. On mobile-data networks (carrier NAT) and many home routers a
+   direct WebRTC path cannot be punched, so the guest's connection never
+   opened: she sat on "Joining room…" until the timer declared "No room
+   found", and the host never saw her arrive — even though the room code
+   was right and the PeerJS broker was reachable. These ICE servers add
+   several STUN servers plus TURN relays (including one over TCP/TLS 443,
+   which passes almost any network) so the two phones can always find a
+   path to each other, relayed when a direct one is impossible. */
+var PEER_OPTS = {
+  debug: 0,
+  config: { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'turn:0.peerjs.com:3478', username: 'peerjs', credential: 'peerjsp' },
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+  ] }
+};
+function killPeer(){
+  if(conn){ try{ conn.close(); }catch(e){} conn = null; }
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+}
+
 function startGame(m){
   mode = m;
   var n1 = document.getElementById('inputName1').value.trim() || 'Adventurer 1';
@@ -656,7 +683,10 @@ function backToLobby(){
   document.getElementById('lobby').hidden = false;
   document.getElementById('roomCodeBox').classList.remove('show');
   setStatus('');
-  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; conn = null; }
+  killPeer();
+  joining = false; clearTimeout(joinTimer);
+  var bj = document.getElementById('btnJoin'); if(bj) bj.disabled = false;
+  var bc = document.getElementById('btnCreate'); if(bc) bc.disabled = false;
   mode = 'idle';
   G = freshState(); spawnWorld(); draw();
 }
@@ -667,14 +697,20 @@ document.getElementById('btnSolo').addEventListener('click', function(){
 
 document.getElementById('btnCreate').addEventListener('click', function(){
   if(!peerAvailable()){ setStatus('Live connection is unavailable right now — try Solo mode.', 'err'); return; }
+  killPeer();
   var code = makeCode();
   setStatus('Creating your room…');
-  try{ peer = new Peer(PREFIX + code); }catch(e){ setStatus('Could not create a room. Check your connection and try again.', 'err'); return; }
+  document.getElementById('btnCreate').disabled = true;
+  try{ peer = new Peer(PREFIX + code, PEER_OPTS); }catch(e){ document.getElementById('btnCreate').disabled = false; setStatus('Could not create a room. Check your connection and try again.', 'err'); return; }
   peer.on('open', function(){
+    document.getElementById('btnCreate').disabled = false;
     document.getElementById('roomCode').textContent = code;
     document.getElementById('roomCodeBox').classList.add('show');
     setStatus('Room open — waiting for your partner to join…');
   });
+  // If the broker socket drops while waiting, reconnect so the room code
+  // stays registered and joinable instead of silently expiring.
+  peer.on('disconnected', function(){ try{ peer.reconnect(); }catch(e){} });
   peer.on('connection', function(c){
     conn = c;
     conn.on('open', function(){
@@ -699,25 +735,61 @@ document.getElementById('btnCreate').addEventListener('click', function(){
       if(d.t === 'upgrade') tryUpgrade(1);
       if(d.t === 'kiss') triggerKiss(true);
     });
-    conn.on('close', function(){ if(G.running){ toast('Partner disconnected — the game takes over their adventurer', 3000); mode = 'solo'; } });
+    conn.on('close', function(){ if(conn !== c) return; if(G.running){ toast('Partner disconnected — the game takes over their adventurer', 3000); mode = 'solo'; } });
   });
   peer.on('error', function(err){
+    document.getElementById('btnCreate').disabled = false;
     if(err && err.type === 'unavailable-id'){ document.getElementById('btnCreate').click(); return; }
     setStatus('Connection problem (' + (err ? err.type : 'error') + '). Try again, or play Solo.', 'err');
   });
 });
 
-document.getElementById('btnJoin').addEventListener('click', function(){
-  if(!peerAvailable()){ setStatus('Live connection is unavailable right now — try Solo mode.', 'err'); return; }
-  var code = (document.getElementById('inputCode').value || '').trim().toUpperCase();
-  if(code.length !== 4){ setStatus('Type the 4-letter code from your partner\'s phone.', 'err'); return; }
-  setStatus('Joining room ' + code + '…');
-  try{ peer = new Peer(); }catch(e){ setStatus('Could not start the connection. Try again.', 'err'); return; }
+/* Joining is retried, not single-shot. The old flow made ONE connection
+   attempt and gave up after 9s: if that attempt's network path failed
+   (the common case on mobile data without a relay), Player 2 got "No
+   room found" for a room that existed. Now each attempt uses the relay
+   ICE servers above, a failed attempt is torn down and retried with a
+   fresh peer, and "No room found" is only shown after every attempt has
+   genuinely failed. */
+var joining = false, joinAttempts = 0, joinTimer = null;
+var JOIN_MAX_ATTEMPTS = 4, JOIN_ATTEMPT_MS = 9000;
+
+function stopJoining(){
+  joining = false;
+  clearTimeout(joinTimer);
+  var b = document.getElementById('btnJoin'); if(b) b.disabled = false;
+}
+function joinFailed(code){
+  clearTimeout(joinTimer);
+  if(mode === 'guest'){ stopJoining(); return; }
+  if(conn){ try{ conn.close(); }catch(e){} conn = null; }
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+  if(!joining) return;
+  if(joinAttempts < JOIN_MAX_ATTEMPTS){
+    setStatus('Room ' + code + ' did not answer — retrying…');
+    joinTimer = setTimeout(function(){ tryJoin(code); }, 1500);
+  } else {
+    stopJoining();
+    setStatus('No room found with that code — check the code, make sure Player 1 still has the room open on their phone, then try again.', 'err');
+  }
+}
+function tryJoin(code){
+  if(!joining || mode === 'guest') return;
+  joinAttempts++;
+  setStatus('Joining room ' + code + '… (attempt ' + joinAttempts + ' of ' + JOIN_MAX_ATTEMPTS + ')');
+  killPeer();
+  var settled = false;
+  function fail(){ if(settled) return; settled = true; joinFailed(code); }
+  // Watchdog: if this attempt's broker socket never opens and no error
+  // fires either, abandon the attempt so the retry loop can move on.
+  joinTimer = setTimeout(fail, JOIN_ATTEMPT_MS + 5000);
+  try{ peer = new Peer(undefined, PEER_OPTS); }catch(e){ fail(); return; }
   peer.on('open', function(){
-    conn = peer.connect(PREFIX + code, {reliable:true});
-    var joined = false;
+    try{ conn = peer.connect(PREFIX + code, {reliable:true}); }catch(e){ fail(); return; }
+    if(!conn){ fail(); return; }
     conn.on('open', function(){
-      joined = true; myIndex = 1;
+      if(settled) return; settled = true;
+      stopJoining(); myIndex = 1;
       setStatus('Connected! Starting…', 'ok');
       // Start Player 2's game RIGHT NOW, on her own phone, the moment the
       // connection opens — her coral move stick, ATTACK and BOMB appear
@@ -725,6 +797,7 @@ document.getElementById('btnJoin').addEventListener('click', function(){
       // messages then just sync names and the world into the game she is
       // already in; her controls never wait on a network message arriving.
       if(mode !== 'guest') startGame('guest');
+      try{ conn.send({t:'hello'}); }catch(e){}
     });
     conn.on('data', function(d){
       if(!d) return;
@@ -738,7 +811,7 @@ document.getElementById('btnJoin').addEventListener('click', function(){
         // Safety net: if the start message never arrived but the host is
         // already streaming the game, join it now — Player 2 lands in the
         // game with her own controls instead of a frozen lobby.
-        if(mode === 'idle'){ myIndex = 1; startGame('guest'); }
+        if(mode !== 'guest'){ myIndex = 1; stopJoining(); startGame('guest'); }
         applySnapshot(d);
       }
       if(d.t === 'end'){
@@ -749,12 +822,42 @@ document.getElementById('btnJoin').addEventListener('click', function(){
       if(d.t === 'kiss') triggerKiss(true);
     });
     conn.on('close', function(){ if(G.running){ toast('Host disconnected', 2600); backToLobby(); } });
-    setTimeout(function(){ if(!joined) setStatus('No room found with that code — check it and try again.', 'err'); }, 9000);
+    conn.on('error', function(){ fail(); });
+    // If the network path itself dies during setup (ICE failed /
+    // disconnected), abandon this attempt at once instead of waiting
+    // out the full timer, so the retry starts sooner.
+    try{
+      var pc = conn.peerConnection;
+      if(pc && pc.addEventListener){
+        pc.addEventListener('iceconnectionstatechange', function(){
+          if(pc.iceConnectionState === 'failed') fail();
+        });
+      }
+    }catch(e){}
+    clearTimeout(joinTimer);
+    joinTimer = setTimeout(fail, JOIN_ATTEMPT_MS);
   });
   peer.on('error', function(err){
-    if(err && err.type === 'peer-unavailable') setStatus('No room found with that code — check it and try again.', 'err');
-    else setStatus('Connection problem. Try again, or play Solo.', 'err');
+    if(!err) { fail(); return; }
+    // 'peer-unavailable' can also mean the broker has not caught up with
+    // the host's registration yet — either way, the retry loop decides
+    // when to truly give up, not the first error.
+    if(err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error'
+       || err.type === 'socket-error' || err.type === 'socket-closed' || err.type === 'browser-incompatible'){
+      fail();
+    }
   });
+  peer.on('disconnected', function(){ try{ peer.reconnect(); }catch(e){} });
+}
+
+document.getElementById('btnJoin').addEventListener('click', function(){
+  if(joining) return;
+  if(!peerAvailable()){ setStatus('Live connection is unavailable right now — try Solo mode.', 'err'); return; }
+  var code = (document.getElementById('inputCode').value || '').trim().toUpperCase();
+  if(code.length !== 4){ setStatus('Type the 4-letter code from your partner\'s phone.', 'err'); return; }
+  joining = true; joinAttempts = 0;
+  document.getElementById('btnJoin').disabled = true;
+  tryJoin(code);
 });
 
 function snapshot(){
