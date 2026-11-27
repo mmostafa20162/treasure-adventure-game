@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Treasure Adventure Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#eef3ec; --surface:#ffffff; --surface2:#f6f1e3; --ink:#17251f; --muted:#5b6b62;
+    --line:#d9e0d4; --navy:#102a3d; --teal:#147a68; --teal-dark:#0e5c4f; --coral:#e05a3a;
+    --gold:#b8860b; --gold-bg:#fdf3d7; --danger:#c0392b;
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1712; --surface:#16241c; --surface2:#1b2a20; --ink:#eef3ec; --muted:#a7b8ab;
+      --line:#2a3d31; --navy:#0a1f30; --teal:#2ea88f; --teal-dark:#2ea88f; --coral:#f0765a;
+      --gold:#e3b94e; --gold-bg:#2b2410;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Nunito",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  button,[role="button"],input,select{font-family:inherit}
+  button{min-height:48px}
+  .wrap{max-width:1040px;margin:0 auto;padding:14px 14px 40px}
+  /* Intro */
+  .intro{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;justify-content:space-between;padding:6px 2px 12px}
+  .intro h1{font-family:"Baloo 2",cursive;font-size:clamp(28px,5vw,42px);line-height:1.02;margin:0;font-weight:800;letter-spacing:-.01em}
+  .intro h1 span{color:var(--teal-dark)}
+  .intro p{margin:6px 0 0;color:var(--muted);font-size:16px;max-width:560px;line-height:1.45;font-weight:600}
+  .legend{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  /* HUD */
+  .hud{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:var(--navy);color:#fff;border-radius:16px 16px 0 0;padding:10px 14px}
+  .hud-player{display:flex;align-items:center;gap:8px;min-width:0}
+  .hud-player.right{justify-content:flex-end}
+  .avatar{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-family:"Baloo 2";font-weight:800;font-size:15px;color:#fff;border:2px solid rgba(255,255,255,.65)}
+  .pname{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+  .hearts{display:flex;gap:2px}
+  .hearts svg{width:17px;height:17px}
+  .hud-mid{display:flex;gap:8px;align-items:center}
+  .stat{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 11px;font-weight:800;font-size:13px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+  .stat svg{width:15px;height:15px}
+  .stat.has-key{background:#e9b949;color:#231a00}
+  /* Stage */
+  .stage{position:relative;background:#0a1f30;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 14px 34px rgba(10,30,25,.22)}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:16/10;background:#173f35}
+  /* Lobby / end panels (in-flow cards, so they never overflow the stage on phones) */
+  .overlay{display:block;margin:0 auto 14px;max-width:640px;width:100%}
+  .overlay[hidden]{display:none}
+  .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:100%;min-width:0;padding:20px;box-shadow:0 10px 28px rgba(10,30,25,.12)}
+  .panel *{min-width:0}
+  @media (max-width:640px){
+    .hud{display:flex;flex-wrap:wrap;row-gap:8px}
+    .hud-player{flex:1 1 40%}
+    .hud-mid{order:3;flex:1 1 100%;justify-content:center;flex-wrap:wrap}
+    .join-row{flex-direction:column}
+    .join-row .btn{width:100%}
+    .names{grid-template-columns:1fr}
+    .panel{padding:16px}
+    .btn{white-space:normal}
+  }
+  .panel h2{font-family:"Baloo 2";margin:0 0 4px;font-size:26px;line-height:1.1}
+  .panel p{margin:0 0 14px;color:var(--muted);font-weight:600;line-height:1.45;font-size:15px}
+  .names{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .names label{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);display:block}
+  .names input{width:100%;margin-top:5px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;font-weight:700;background:var(--surface);color:var(--ink);min-height:48px}
+  .mode-grid{display:grid;gap:10px}
+  .btn{border:0;border-radius:14px;padding:13px 16px;font-weight:800;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;text-align:center}
+  .btn:active{transform:scale(.985)}
+  .btn-primary{background:var(--teal);color:#fff}
+  .btn-coral{background:var(--coral);color:#fff}
+  .btn-ghost{background:var(--surface2);color:var(--ink);border:1.5px solid var(--line)}
+  .btn-small{width:auto;padding:10px 16px;font-size:14px;min-height:44px}
+  .join-row{display:flex;gap:8px}
+  .join-row input{flex:1;min-width:0;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;background:var(--surface);color:var(--ink);min-height:48px;text-align:center}
+  .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin:4px 0}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+  .room-code{display:none;text-align:center;background:var(--gold-bg);border:2px dashed var(--gold);border-radius:16px;padding:14px;margin-top:12px}
+  .room-code.show{display:block}
+  .room-code .code{font-family:"Baloo 2";font-size:42px;letter-spacing:.22em;font-weight:800;line-height:1;color:var(--ink)}
+  .room-code p{margin:8px 0 0;font-size:14px}
+  .status{margin-top:12px;font-weight:800;font-size:14px;text-align:center;min-height:20px}
+  .status.err{color:var(--danger)}
+  .status.ok{color:var(--teal-dark)}
+  /* Touch controls */
+  .touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px 14px;pointer-events:none}
+  .stage.playing .touch{display:flex}
+  .joy{width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.35);position:relative;pointer-events:auto;touch-action:none;flex:none}
+  .joy-knob{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.85);position:absolute;left:33px;top:33px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+  .attack-btn{width:84px;height:84px;border-radius:50%;background:var(--coral);border:3px solid rgba(255,255,255,.55);color:#fff;font-weight:800;font-family:"Baloo 2";font-size:15px;pointer-events:auto;touch-action:none;box-shadow:0 8px 20px rgba(0,0,0,.3);flex:none}
+  .attack-btn:active{background:#c94a2e}
+  @media (hover:hover) and (pointer:fine){ .touch{display:none !important} }
+  /* Toast */
+  .toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(8,25,36,.92);color:#fff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;z-index:5}
+  .toast.show{opacity:1}
+  /* Below stage */
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .toolbar .btn{width:auto;flex:1;min-width:140px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media (max-width:720px){ .cols{grid-template-columns:1fr} .names{grid-template-columns:1fr 1fr} .pname{display:none} }
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .card h3{font-family:"Baloo 2";margin:0 0 10px;font-size:20px}
+  .card ol,.card ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+  .card li{display:flex;gap:11px;align-items:flex-start;font-weight:600;line-height:1.45;font-size:15px;color:var(--ink)}
+  .card li span.txt{color:var(--muted)}
+  .num{width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center;flex:none;margin-top:1px}
+  .quest li .qico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;margin-top:1px}
+  .quest li .qico svg{width:16px;height:16px}
+  kbd{background:var(--surface2);border:1px solid var(--line);border-bottom-width:2.5px;border-radius:6px;padding:1px 7px;font-family:inherit;font-weight:800;font-size:13px}
+  .end-stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+  .end-stats .stat{background:var(--surface2);color:var(--ink);font-size:15px;padding:9px 14px}
+  .big-emoji{font-size:52px;text-align:center;line-height:1;margin-bottom:6px}
+  .center{text-align:center}
+  .note{font-size:13px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="intro">
+    <div>
+      <h1>Fight side by side.<br><span>Reach the treasure together.</span></h1>
+      <p>One island, two adventurers, a cave full of monsters — and a chest that only opens when you both make it there. Play live on two phones with a room code, or start solo and your partner is played by the game.</p>
+    </div>
+    <div class="legend">
+      <span class="chip"><span class="dot" style="background:#14b8a6"></span> Adventurer 1</span>
+      <span class="chip"><span class="dot" style="background:#f0765a"></span> Adventurer 2</span>
+      <span class="chip"><span class="dot" style="background:#e9b949"></span> Treasure cave →</span>
+    </div>
+  </div>
+
+    <!-- Lobby -->
+    <div class="overlay" id="lobby">
+      <div class="panel">
+        <h2>Start your adventure</h2>
+        <p>For two phones: one of you creates a room and shares the 4-letter code, the other joins with it. You're then on the same island, live.</p>
+        <div class="names">
+          <label>Your name<input id="inputName1" value="Adventurer 1" maxlength="14" autocomplete="off"></label>
+          <label>Partner's name<input id="inputName2" value="Adventurer 2" maxlength="14" autocomplete="off"></label>
+        </div>
+        <div class="mode-grid">
+          <button class="btn btn-primary" id="btnCreate" type="button">Create a room — I'm Player 1</button>
+          <div class="join-row">
+            <input id="inputCode" placeholder="CODE" maxlength="4" autocomplete="off" aria-label="Room code">
+            <button class="btn btn-coral btn-small" id="btnJoin" type="button" style="flex:none">Join room</button>
+          </div>
+          <div class="divider">or</div>
+          <button class="btn btn-ghost" id="btnSolo" type="button">Play solo — partner played by the game</button>
+        </div>
+        <div class="room-code" id="roomCodeBox">
+          <div style="font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">Tell your partner this code</div>
+          <div class="code" id="roomCode">····</div>
+          <p>Keep this page open. The adventure starts the moment they join.</p>
+        </div>
+        <div class="status" id="lobbyStatus"></div>
+      </div>
+    </div>
+
+
+  <!-- HUD -->
+  <div class="hud" aria-label="Game status">
+    <div class="hud-player">
+      <div class="avatar" style="background:#0f766e" id="av1">1</div>
+      <div>
+        <div class="pname" id="name1">Adventurer 1</div>
+        <div class="hearts" id="hearts1"></div>
+      </div>
+    </div>
+    <div class="hud-mid">
+      <span class="stat" id="coinStat" title="Coins collected">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#e9b949" stroke="#b8860b" stroke-width="2"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5200">$</text></svg>
+        <span id="coins">0</span>
+      </span>
+      <span class="stat" id="keyStat" title="Golden key">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5 20 2M16.5 5.5l3 3M14 8l2.5 2.5"/></svg>
+        <span id="keyLabel">No key</span>
+      </span>
+      <span class="stat" title="Monsters left">
+        <svg viewBox="0 0 24 24" fill="#7ee2a0"><path d="M12 3c5 0 8 3.6 8 8.2 0 2.5-1 4-2 5.8-.3.6-1.2.5-1.5-.1-.4-.9-1-1.4-1.8-1.4s-1.3.6-1.7 1.4c-.3.6-1.2.7-1.5.1-.4-.8-1-1.3-1.8-1.3s-1.4.5-1.8 1.3c-.3.6-1.2.5-1.5-.1C5 15.2 4 13.7 4 11.2 4 6.6 7 3 12 3Z"/><circle cx="9" cy="11" r="1.4" fill="#0a1f30"/><circle cx="15" cy="11" r="1.4" fill="#0a1f30"/></svg>
+        <span id="foes">8</span>
+      </span>
+      <span class="stat" id="timer">0:00</span>
+    </div>
+    <div class="hud-player right">
+      <div>
+        <div class="pname" id="name2" style="text-align:right">Adventurer 2</div>
+        <div class="hearts" id="hearts2" style="justify-content:flex-end"></div>
+      </div>
+      <div class="avatar" style="background:#e05a3a" id="av2">2</div>
+    </div>
+  </div>
+
+  <!-- STAGE -->
+  <div class="stage" id="stage">
+    <canvas id="game" width="960" height="600"></canvas>
+    <div class="toast" id="toast"></div>
+
+    <!-- Touch controls -->
+    <div class="touch" aria-hidden="false">
+      <div class="joy" id="joy"><div class="joy-knob" id="joyKnob"></div></div>
+      <button class="attack-btn" id="attackBtn" type="button">ATTACK</button>
+    </div>
+
+  </div>
+
+    <!-- End overlay -->
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="panel center">
+        <div class="big-emoji" id="endEmoji">🏆</div>
+        <h2 id="endTitle">You found the treasure!</h2>
+        <p id="endText">You fought through the island together and opened the chest side by side.</p>
+        <div class="end-stats">
+          <span class="stat">Coins&nbsp;<strong id="endCoins">0</strong></span>
+          <span class="stat">Time&nbsp;<strong id="endTime">0:00</strong></span>
+          <span class="stat">Monsters beaten&nbsp;<strong id="endFoes">0</strong></span>
+        </div>
+        <button class="btn btn-primary" id="btnAgain" type="button">Play again</button>
+        <button class="btn btn-ghost" id="btnLobby" type="button" style="margin-top:8px">Back to start</button>
+      </div>
+    </div>
+  <div class="toolbar">
+    <button class="btn btn-ghost" id="btnRestart" type="button">Restart adventure</button>
+    <button class="btn btn-ghost" id="btnSound" type="button">Sound: On</button>
+    <button class="btn btn-ghost" id="btnEnd" type="button">End &amp; back to start</button>
+  </div>
+
+  <div class="cols">
+    <section class="card">
+      <h3>How two phones connect</h3>
+      <ol>
+        <li><span class="num">1</span><span><strong>Player 1</strong> taps <em>Create a room</em> and gets a 4-letter code.</span></li>
+        <li><span class="num">2</span><span><strong>Player 2</strong> opens this same page on their phone, types the code, taps <em>Join room</em>.</span></li>
+        <li><span class="num">3</span><span><strong>You're live.</strong> <span class="txt">You see each other move and fight in real time. If the connection drops, finish solo — your partner is taken over by the game.</span></span></li>
+      </ol>
+      <p class="note">Live play uses a direct phone-to-phone connection (WebRTC via PeerJS) — no account, no sign-up. Both phones just need internet.</p>
+    </section>
+    <section class="card">
+      <h3>The quest</h3>
+      <ul class="quest">
+        <li><span class="qico" style="background:#fdf3d7"><svg viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2.4" stroke-linecap="round"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5 20 2M16.5 5.5l3 3"/></svg></span><span><strong>Find the golden key</strong> <span class="txt">— guarded at the moon shrine, top-middle of the island.</span></span></li>
+        <li><span class="qico" style="background:#fde3dc"><svg viewBox="0 0 24 24" fill="#e05a3a"><path d="M12 3c5 0 8 3.6 8 8.2 0 2.5-1 4-2 5.8-.3.6-1.2.5-1.5-.1-.4-.9-1-1.4-1.8-1.4s-1.3.6-1.7 1.4c-.3.6-1.2.7-1.5.1-.4-.8-1-1.3-1.8-1.3s-1.4.5-1.8 1.3c-.3.6-1.2.5-1.5-.1C5 15.2 4 13.7 4 11.2 4 6.6 7 3 12 3Z"/></svg></span><span><strong>Fight together</strong> <span class="txt">— slimes chase whoever is closest. If your partner falls, stand next to them to bring them back.</span></span></li>
+        <li><span class="qico" style="background:#d9f2e4"><svg viewBox="0 0 24 24" fill="#147a68"><path d="M4 10a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z"/><path d="M4 12h16M12 12v3"/><path d="M3 8c1.5-3 5-5 9-5s7.5 2 9 5H3Z"/></svg></span><span><strong>Open the chest together</strong> <span class="txt">— both of you must stand at the treasure chest in the cave, top-right, with the key.</span></span></li>
+        <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Controls</strong> <span class="txt">— phone: left thumbstick + ATTACK button. Computer: <kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd> to move, <kbd>Space</kbd> to attack. Player 2 on one keyboard: <kbd>I J K L</kbd> + <kbd>Enter</kbd>.</span></span></li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ============ Setup ============ */
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var W = 960, H = 600;
+var stage = document.getElementById('stage');
+var toastEl = document.getElementById('toast');
+var toastTimer = null;
+
+function toast(msg, ms){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, ms || 2400);
+}
+
+/* ============ Sound (tiny WebAudio bleeps) ============ */
+var soundOn = true, audioCtx = null;
+function beep(freq, dur, type, vol){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur || 0.09));
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (dur || 0.09));
+  }catch(e){}
+}
+var sCoin = function(){ beep(880,.07,'square',.05); setTimeout(function(){beep(1320,.09,'square',.05);},60); };
+var sHit  = function(){ beep(160,.08,'sawtooth',.07); };
+var sHurt = function(){ beep(110,.14,'sawtooth',.08); };
+var sKey  = function(){ beep(660,.09,'triangle',.08); setTimeout(function(){beep(990,.14,'triangle',.08);},90); };
+var sWin  = function(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.16,'triangle',.08);}, i*130); }); };
+
+/* ============ World ============ */
+var WALLS = [
+  // interior rocks / groves (x, y, w, h)
+  {x:180,y:120,w:90,h:34},{x:180,y:154,w:34,h:70},
+  {x:330,y:300,w:120,h:34},{x:600,y:180,w:34,h:120},
+  {x:700,y:380,w:130,h:34},{x:120,y:400,w:34,h:90},
+  {x:420,y:440,w:110,h:34},{x:760,y:110,w:34,h:90}
+];
+var TREES = [
+  {x:90,y:90},{x:290,y:200},{x:520,y:90},{x:880,y:300},{x:60,y:300},
+  {x:250,y:520},{x:560,y:520},{x:900,y:520},{x:680,y:60},{x:380,y:180}
+];
+var CHEST = {x:872, y:64, r:30};
+var KEY_POS = {x:480, y:78};
+
+function freshState(){
+  return {
+    running:false, over:false, won:false, startTime:0, elapsed:0,
+    coins:0, foesBeaten:0, hasKey:false, keyTaken:false,
+    players:[
+      {x:80,y:520,hp:5,maxHp:5,face:1,attackCd:0,swing:0,down:false,revive:0,name:'Adventurer 1',color:'#0f766e',shirt:'#14b8a6',skin:'#e8b98a',hair:'#3b2a1e'},
+      {x:150,y:520,hp:5,maxHp:5,face:-1,attackCd:0,swing:0,down:false,revive:0,name:'Adventurer 2',color:'#e05a3a',shirt:'#f0765a',skin:'#c98d64',hair:'#17110c'}
+    ],
+    enemies:[], pickups:[]
+  };
+}
+var G = freshState();
+
+function spawnWorld(){
+  G.enemies = [
+    {x:300,y:110,hp:2,maxHp:2,r:17,speed:1.05,type:'slime',hitCd:0,flash:0},
+    {x:640,y:110,hp:2,maxHp:2,r:17,speed:1.1,type:'slime',hitCd:0,flash:0},
+    {x:480,y:230,hp:3,maxHp:3,r:18,speed:1.0,type:'slime',hitCd:0,flash:0},
+    {x:200,y:330,hp:2,maxHp:2,r:17,speed:1.15,type:'slime',hitCd:0,flash:0},
+    {x:760,y:280,hp:3,maxHp:3,r:18,speed:1.0,type:'slime',hitCd:0,flash:0},
+    {x:520,y:390,hp:2,maxHp:2,r:17,speed:1.2,type:'slime',hitCd:0,flash:0},
+    {x:120,y:180,hp:2,maxHp:2,r:17,speed:1.05,type:'slime',hitCd:0,flash:0},
+    {x:820,y:150,hp:6,maxHp:6,r:27,speed:0.8,type:'boss',hitCd:0,flash:0}
+  ];
+  G.pickups = [];
+  var coinSpots = [[240,90],[420,150],[700,90],[90,250],[330,390],[620,330],[860,430],[480,540],[200,470],[740,490],[560,240],[380,60]];
+  coinSpots.forEach(function(s){ G.pickups.push({x:s[0],y:s[1],kind:'coin',taken:false,bob:Math.random()*6}); });
+  [[300,300],[660,470],[560,140]].forEach(function(s){ G.pickups.push({x:s[0],y:s[1],kind:'heart',taken:false,bob:Math.random()*6}); });
+  if(!G.keyTaken) G.pickups.push({x:KEY_POS.x,y:KEY_POS.y,kind:'key',taken:false,bob:0});
+}
+
+/* ============ Input ============ */
+var keys = {};
+var joyVec = {x:0,y:0};
+var attackQueued = false;
+document.addEventListener('keydown', function(e){
+  keys[e.key.toLowerCase()] = true;
+  if(e.key === ' ') { attackQueued = true; e.preventDefault(); }
+  if(['arrowup','arrowdown','arrowleft','arrowright'].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
+});
+document.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; });
+
+function localInput(playerIdx){
+  var dx = 0, dy = 0;
+  if(playerIdx === 0){
+    if(keys['a'] || keys['arrowleft']) dx -= 1;
+    if(keys['d'] || keys['arrowright']) dx += 1;
+    if(keys['w'] || keys['arrowup']) dy -= 1;
+    if(keys['s'] || keys['arrowdown']) dy += 1;
+    dx += joyVec.x; dy += joyVec.y;
+  } else {
+    // second keyboard player (same-device fallback)
+    if(keys['j']) dx -= 1;
+    if(keys['l']) dx += 1;
+    if(keys['i']) dy -= 1;
+    if(keys['k']) dy += 1;
+    dx += joyVec.x; dy += joyVec.y;
+  }
+  var len = Math.hypot(dx,dy);
+  if(len > 1){ dx/=len; dy/=len; }
+  var atk = attackQueued || !!keys[' '] || (playerIdx===1 && !!keys['enter']);
+  return {dx:dx, dy:dy, attack:atk};
+}
+
+/* Joystick */
+(function(){
+  var joy = document.getElementById('joy'), knob = document.getElementById('joyKnob');
+  var active = null;
+  function setKnob(dx,dy){ knob.style.left = (33+dx*30)+'px'; knob.style.top = (33+dy*30)+'px'; }
+  function handle(e){
+    var r = joy.getBoundingClientRect();
+    var cx = r.left + r.width/2, cy = r.top + r.height/2;
+    var dx = (e.clientX-cx)/(r.width/2), dy = (e.clientY-cy)/(r.height/2);
+    var l = Math.hypot(dx,dy); if(l>1){dx/=l;dy/=l;}
+    joyVec.x = dx; joyVec.y = dy; setKnob(dx,dy);
+  }
+  joy.addEventListener('pointerdown', function(e){ active = e.pointerId; joy.setPointerCapture(active); handle(e); });
+  joy.addEventListener('pointermove', function(e){ if(e.pointerId===active) handle(e); });
+  function end(e){ if(e.pointerId===active){ active=null; joyVec.x=0; joyVec.y=0; setKnob(0,0); } }
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  var ab = document.getElementById('attackBtn');
+  ab.addEventListener('pointerdown', function(e){ e.preventDefault(); attackQueued = true; });
+})();
+
+/* ============ Networking (PeerJS / WebRTC) ============ */
+var mode = 'idle'; // idle | solo | host | guest
+var peer = null, conn = null;
+var remoteInput = {dx:0,dy:0,attack:false};
+var myIndex = 0;
+var PREFIX = 'treasureadv-';
+
+function makeCode(){
+  var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = '';
+  for(var i=0;i<4;i++) c += chars[Math.floor(Math.random()*chars.length)];
+  return c;
+}
+function setStatus(msg, cls){
+  var el = document.getElementById('lobbyStatus');
+  el.textContent = msg; el.className = 'status' + (cls ? ' '+cls : '');
+}
+function peerAvailable(){ return typeof window.Peer !== 'undefined'; }
+
+function startGame(m){
+  mode = m;
+  var n1 = document.getElementById('inputName1').value.trim() || 'Adventurer 1';
+  var n2 = document.getElementById('inputName2').value.trim() || 'Adventurer 2';
+  G = freshState();
+  G.players[0].name = n1; G.players[1].name = n2;
+  spawnWorld();
+  G.running = true; G.startTime = Date.now();
+  document.getElementById('lobby').hidden = true;
+  document.getElementById('endOverlay').hidden = true;
+  stage.classList.add('playing');
+  try{ stage.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){}
+  syncNames();
+  toast(m === 'guest' ? 'Connected! You are ' + G.players[1].name : 'Adventure started — find the golden key!', 2600);
+}
+
+function endGame(won){
+  G.over = true; G.won = won; G.running = false;
+  stage.classList.remove('playing');
+  document.getElementById('endEmoji').textContent = won ? '🏆' : '💀';
+  document.getElementById('endTitle').textContent = won ? 'You found the treasure — together!' : 'The island wins this time';
+  document.getElementById('endText').textContent = won
+    ? G.players[0].name + ' and ' + G.players[1].name + ' opened the chest side by side. That is the whole point of an adventure.'
+    : 'Both adventurers fell. Patch each other up next time — stand next to a fallen partner to revive them.';
+  document.getElementById('endCoins').textContent = G.coins;
+  document.getElementById('endTime').textContent = fmtTime(G.elapsed);
+  document.getElementById('endFoes').textContent = G.foesBeaten;
+  document.getElementById('endOverlay').hidden = false;
+  try{ document.getElementById('endOverlay').scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){}
+  if(won) sWin();
+  if(mode === 'host' && conn && conn.open) conn.send({t:'end', won:won, coins:G.coins, elapsed:G.elapsed, foes:G.foesBeaten});
+}
+
+function backToLobby(){
+  G.running = false; G.over = false;
+  stage.classList.remove('playing');
+  document.getElementById('endOverlay').hidden = true;
+  document.getElementById('lobby').hidden = false;
+  document.getElementById('roomCodeBox').classList.remove('show');
+  setStatus('');
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; conn = null; }
+  mode = 'idle';
+  G = freshState(); spawnWorld(); draw();
+}
+
+document.getElementById('btnSolo').addEventListener('click', function(){
+  myIndex = 0; startGame('solo');
+});
+
+document.getElementById('btnCreate').addEventListener('click', function(){
+  if(!peerAvailable()){ setStatus('Live connection is unavailable right now — try Solo mode.', 'err'); return; }
+  var code = makeCode();
+  setStatus('Creating your room…');
+  try{ peer = new Peer(PREFIX + code); }catch(e){ setStatus('Could not create a room. Check your connection and try again.', 'err'); return; }
+  peer.on('open', function(){
+    document.getElementById('roomCode').textContent = code;
+    document.getElementById('roomCodeBox').classList.add('show');
+    setStatus('Room open — waiting for your partner to join…');
+  });
+  peer.on('connection', function(c){
+    conn = c;
+    conn.on('open', function(){
+      myIndex = 0;
+      startGame('host');
+      conn.send({t:'names', n1:G.players[0].name, n2:G.players[1].name});
+    });
+    conn.on('data', function(d){ if(d && d.t === 'input') remoteInput = d; });
+    conn.on('close', function(){ if(G.running){ toast('Partner disconnected — the game takes over their adventurer', 3000); mode = 'solo'; } });
+  });
+  peer.on('error', function(err){
+    if(err && err.type === 'unavailable-id'){ document.getElementById('btnCreate').click(); return; }
+    setStatus('Connection problem (' + (err ? err.type : 'error') + '). Try again, or play Solo.', 'err');
+  });
+});
+
+document.getElementById('btnJoin').addEventListener('click', function(){
+  if(!peerAvailable()){ setStatus('Live connection is unavailable right now — try Solo mode.', 'err'); return; }
+  var code = (document.getElementById('inputCode').value || '').trim().toUpperCase();
+  if(code.length !== 4){ setStatus('Type the 4-letter code from your partner\'s phone.', 'err'); return; }
+  setStatus('Joining room ' + code + '…');
+  try{ peer = new Peer(); }catch(e){ setStatus('Could not start the connection. Try again.', 'err'); return; }
+  peer.on('open', function(){
+    conn = peer.connect(PREFIX + code, {reliable:true});
+    var joined = false;
+    conn.on('open', function(){ joined = true; myIndex = 1; setStatus('Connected! Starting…', 'ok'); });
+    conn.on('data', function(d){
+      if(!d) return;
+      if(d.t === 'names'){
+        document.getElementById('inputName1').value = d.n1;
+        document.getElementById('inputName2').value = d.n2;
+        if(mode !== 'guest') startGame('guest');
+      }
+      if(d.t === 'state') applySnapshot(d);
+      if(d.t === 'end'){
+        G.coins = d.coins; G.elapsed = d.elapsed; G.foesBeaten = d.foes;
+        endGame(d.won);
+      }
+      if(d.t === 'toast') toast(d.msg, 2400);
+    });
+    conn.on('close', function(){ if(G.running){ toast('Host disconnected', 2600); backToLobby(); } });
+    setTimeout(function(){ if(!joined) setStatus('No room found with that code — check it and try again.', 'err'); }, 9000);
+  });
+  peer.on('error', function(err){
+    if(err && err.type === 'peer-unavailable') setStatus('No room found with that code — check it and try again.', 'err');
+    else setStatus('Connection problem. Try again, or play Solo.', 'err');
+  });
+});
+
+function snapshot(){
+  return { t:'state',
+    players: G.players.map(function(p){ return {x:Math.round(p.x),y:Math.round(p.y),hp:p.hp,face:p.face,swing:p.swing,down:p.down,revive:p.revive}; }),
+    enemies: G.enemies.map(function(e){ return {x:Math.round(e.x),y:Math.round(e.y),hp:e.hp,maxHp:e.maxHp,r:e.r,type:e.type,flash:e.flash}; }),
+    pickups: G.pickups.map(function(p){ return {x:p.x,y:p.y,kind:p.kind,taken:p.taken,bob:p.bob}; }),
+    coins:G.coins, hasKey:G.hasKey, foesBeaten:G.foesBeaten, elapsed:G.elapsed
+  };
+}
+function applySnapshot(d){
+  d.players.forEach(function(sp,i){ var p = G.players[i]; if(!p) return; p.x=sp.x; p.y=sp.y; p.hp=sp.hp; p.face=sp.face; p.swing=sp.swing; p.down=sp.down; p.revive=sp.revive; });
+  G.enemies = d.enemies; G.pickups = d.pickups;
+  G.coins = d.coins; G.hasKey = d.hasKey; G.foesBeaten = d.foesBeaten; G.elapsed = d.elapsed;
+}
+
+/* ============ AI partner (solo / disconnected) ============ */
+function aiInput(me, partner){
+  var dx = 0, dy = 0, attack = false;
+  if(me.down) return {dx:0,dy:0,attack:false};
+  // nearest living enemy
+  var target = null, best = 1e9;
+  G.enemies.forEach(function(e){ var d = Math.hypot(e.x-me.x, e.y-me.y); if(d < best){ best = d; target = e; } });
+  if(target && best < 190){
+    if(best > 38){ dx = (target.x-me.x)/best; dy = (target.y-me.y)/best; }
+    else attack = true;
+  } else if(partner.down){
+    var dp = Math.hypot(partner.x-me.x, partner.y-me.y);
+    if(dp > 30){ dx = (partner.x-me.x)/dp; dy = (partner.y-me.y)/dp; }
+  } else if(!G.hasKey){
+    var dp2 = Math.hypot(KEY_POS.x-me.x, KEY_POS.y-me.y);
+    var follow = Math.hypot(partner.x-me.x, partner.y-me.y);
+    if(follow > 130 && dp2 > 40){ dx = (KEY_POS.x-me.x)/dp2; dy = (KEY_POS.y-me.y)/dp2; }
+    else if(follow > 70){ dx = (partner.x-me.x)/follow; dy = (partner.y-me.y)/follow; }
+  } else {
+    var dc = Math.hypot(CHEST.x-me.x, CHEST.y-me.y);
+    var fp = Math.hypot(partner.x-me.x, partner.y-me.y);
+    if(dc > 44 && fp < 260){ dx = (CHEST.x-me.x)/dc; dy = (CHEST.y-me.y)/dc; }
+    else if(fp > 70){ dx = (partner.x-me.x)/fp; dy = (partner.y-me.y)/fp; }
+  }
+  return {dx:dx, dy:dy, attack:attack};
+}
+
+/* ============ Game update (host / solo authority) ============ */
+function collide(x, y, r){
+  x = Math.max(r, Math.min(W-r, x));
+  y = Math.max(r, Math.min(H-r, y));
+  for(var i=0;i<WALLS.length;i++){
+    var w = WALLS[i];
+    var nx = Math.max(w.x, Math.min(w.x+w.w, x));
+    var ny = Math.max(w.y, Math.min(w.y+w.h, y));
+    var d = Math.hypot(x-nx, y-ny);
+    if(d < r && d > 0){ x = nx + (x-nx)/d*r; y = ny + (y-ny)/d*r; }
+    else if(d === 0){ y = w.y - r; }
+  }
+  return {x:x, y:y};
+}
+
+function update(dt){
+  var inputs;
+  if(mode === 'host') inputs = [localInput(0), remoteInput];
+  else inputs = [localInput(0), aiInput(G.players[1], G.players[0])];
+  // same-device second keyboard player can override AI when keys pressed
+  if(mode === 'solo' && (keys['i']||keys['j']||keys['k']||keys['l']||keys['enter'])) inputs[1] = localInput(1);
+
+  G.players.forEach(function(p, i){
+    var inp = inputs[i];
+    p.attackCd = Math.max(0, p.attackCd - dt);
+    p.swing = Math.max(0, p.swing - dt*4);
+    if(p.down){
+      // check revive by partner
+      var partner = G.players[1-i];
+      if(!partner.down && Math.hypot(partner.x-p.x, partner.y-p.y) < 46){
+        p.revive += dt;
+        if(p.revive >= 2){ p.down = false; p.hp = 3; p.revive = 0; toast(p.name + ' is back on their feet!', 2000); sKey(); }
+      } else p.revive = Math.max(0, p.revive - dt);
+      return;
+    }
+    if(inp.dx || inp.dy){
+      var sp = 165 * dt;
+      var np = collide(p.x + inp.dx*sp, p.y + inp.dy*sp, 16);
+      p.x = np.x; p.y = np.y;
+      if(inp.dx) p.face = inp.dx > 0 ? 1 : -1;
+    }
+    if(inp.attack && p.attackCd <= 0){
+      p.attackCd = 0.38; p.swing = 1;
+      // hit enemies in front
+      var hx = p.x + p.face*34, hy = p.y;
+      G.enemies.forEach(function(e){
+        if(Math.hypot(e.x-hx, e.y-hy) < e.r + 26){
+          e.hp -= 1; e.flash = 1; sHit();
+          var kb = Math.hypot(e.x-p.x, e.y-p.y) || 1;
+          var np2 = collide(e.x + (e.x-p.x)/kb*16, e.y + (e.y-p.y)/kb*16, e.r);
+          e.x = np2.x; e.y = np2.y;
+        }
+      });
+    }
+  });
+  attackQueued = false;
+
+  // enemies
+  G.enemies = G.enemies.filter(function(e){ return e.hp > 0 || e.flash > -0.5; });
+  var aliveBefore = G.enemies.length;
+  G.enemies = G.enemies.filter(function(e){
+    if(e.hp <= 0){ G.foesBeaten++; if(Math.random()<0.35) G.pickups.push({x:e.x,y:e.y,kind:'heart',taken:false,bob:0}); return false; }
+    return true;
+  });
+  if(G.enemies.length !== aliveBefore) updateHud();
+
+  G.enemies.forEach(function(e){
+    e.flash = Math.max(0, e.flash - dt*4);
+    e.hitCd = Math.max(0, e.hitCd - dt);
+    // target nearest standing player
+    var tgt = null, bd = 1e9;
+    G.players.forEach(function(p){ if(p.down) return; var d = Math.hypot(p.x-e.x, p.y-e.y); if(d<bd){bd=d;tgt=p;} });
+    if(!tgt) return;
+    if(bd > e.r + 14){
+      var sp = e.speed * 62 * dt;
+      var np = collide(e.x + (tgt.x-e.x)/bd*sp, e.y + (tgt.y-e.y)/bd*sp, e.r);
+      e.x = np.x; e.y = np.y;
+    } else if(e.hitCd <= 0){
+      e.hitCd = 0.9; tgt.hp -= 1; sHurt();
+      if(tgt.hp <= 0){ tgt.hp = 0; tgt.down = true; tgt.revive = 0; toast(tgt.name + ' is down! Stand next to them to revive them.', 2800); }
+      updateHud();
+    }
+  });
+
+  // pickups
+  G.pickups.forEach(function(pk){
+    if(pk.taken) return;
+    pk.bob += dt*3;
+    for(var i=0;i<2;i++){
+      var p = G.players[i];
+      if(!p.down && Math.hypot(p.x-pk.x, p.y-pk.y) < 30){
+        pk.taken = true;
+        if(pk.kind === 'coin'){ G.coins++; sCoin(); }
+        if(pk.kind === 'heart'){ p.hp = Math.min(p.maxHp, p.hp+2); toast(p.name + ' recovered health', 1500); sKey(); }
+        if(pk.kind === 'key'){ G.hasKey = true; G.keyTaken = true; sKey(); toast('Golden key found! Head to the treasure cave, top-right.', 3000); if(mode==='host'&&conn&&conn.open) conn.send({t:'toast', msg:'Golden key found! Head to the treasure cave.'}); }
+        updateHud();
+        break;
+      }
+    }
+  });
+
+  // win: both at chest with key
+  if(G.hasKey && !G.players[0].down && !G.players[1].down
+     && Math.hypot(G.players[0].x-CHEST.x, G.players[0].y-CHEST.y) < 62
+     && Math.hypot(G.players[1].x-CHEST.x, G.players[1].y-CHEST.y) < 62){
+    endGame(true); return;
+  }
+  // lose: both down
+  if(G.players[0].down && G.players[1].down){ endGame(false); return; }
+
+  G.elapsed = (Date.now() - G.startTime) / 1000;
+}
+
+/* ============ Drawing ============ */
+function heartSVG(filled){
+  return '<svg viewBox="0 0 24 24" fill="'+(filled?'#ff5b74':'rgba(255,255,255,.22)')+'"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg>';
+}
+function syncNames(){
+  document.getElementById('name1').textContent = G.players[0].name;
+  document.getElementById('name2').textContent = G.players[1].name;
+  document.getElementById('av1').textContent = (G.players[0].name || '1').charAt(0).toUpperCase();
+  document.getElementById('av2').textContent = (G.players[1].name || '2').charAt(0).toUpperCase();
+}
+function fmtTime(s){ s = Math.floor(s||0); return Math.floor(s/60) + ':' + ('0'+(s%60)).slice(-2); }
+function updateHud(){
+  var h1 = '', h2 = '', i;
+  for(i=0;i<G.players[0].maxHp;i++) h1 += heartSVG(i < G.players[0].hp);
+  for(i=0;i<G.players[1].maxHp;i++) h2 += heartSVG(i < G.players[1].hp);
+  document.getElementById('hearts1').innerHTML = h1;
+  document.getElementById('hearts2').innerHTML = h2;
+  document.getElementById('coins').textContent = G.coins;
+  document.getElementById('foes').textContent = G.enemies.length;
+  document.getElementById('keyLabel').textContent = G.hasKey ? 'Key ✓' : 'No key';
+  document.getElementById('keyStat').classList.toggle('has-key', G.hasKey);
+}
+setInterval(function(){ document.getElementById('timer').textContent = fmtTime(G.elapsed); }, 500);
+
+function draw(){
+  // island base
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#1d5c46'); g.addColorStop(.55,'#2a7a54'); g.addColorStop(1,'#c9b078');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // sand beach bottom + cave floor top-right
+  ctx.fillStyle = '#d9bd85'; ctx.fillRect(0,H-90,W,90);
+  ctx.fillStyle = '#3d4457'; ctx.fillRect(700,0,260,190);
+  ctx.fillStyle = '#4a5268'; ctx.fillRect(700,0,260,14);
+  // moon shrine (key spot)
+  ctx.fillStyle = 'rgba(255,244,200,.28)';
+  ctx.beginPath(); ctx.arc(KEY_POS.x, KEY_POS.y, 46, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,244,200,.8)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(KEY_POS.x, KEY_POS.y, 46, 0, Math.PI*2); ctx.stroke();
+  // path dots
+  ctx.fillStyle = 'rgba(255,255,255,.20)';
+  for(var px=110; px<860; px+=52){ ctx.beginPath(); ctx.arc(px, 545 - (px-110)*0.55, 5, 0, Math.PI*2); ctx.fill(); }
+  // trees
+  TREES.forEach(function(t){
+    ctx.fillStyle = '#6d4c2f'; ctx.fillRect(t.x-4, t.y, 8, 16);
+    ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.arc(t.x, t.y-8, 20, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#166534'; ctx.beginPath(); ctx.arc(t.x-10, t.y, 13, 0, Math.PI*2); ctx.fill();
+  });
+  // walls as rocks
+  WALLS.forEach(function(w){
+    ctx.fillStyle = '#8a8f7a'; roundRect(w.x, w.y, w.w, w.h, 10); ctx.fill();
+    ctx.fillStyle = '#a3a78f'; roundRect(w.x+4, w.y+4, Math.max(8,w.w-40), 9, 5); ctx.fill();
+  });
+  // chest
+  var glow = G.hasKey;
+  if(glow){ ctx.fillStyle = 'rgba(233,185,73,.35)'; ctx.beginPath(); ctx.arc(CHEST.x, CHEST.y, 58, 0, Math.PI*2); ctx.fill(); }
+  ctx.fillStyle = '#7c4a1e'; roundRect(CHEST.x-28, CHEST.y-16, 56, 36, 7); ctx.fill();
+  ctx.fillStyle = '#9a6228'; roundRect(CHEST.x-28, CHEST.y-24, 56, 16, 7); ctx.fill();
+  ctx.fillStyle = '#e9b949'; ctx.fillRect(CHEST.x-4, CHEST.y-22, 8, 40);
+  ctx.beginPath(); ctx.arc(CHEST.x, CHEST.y, 5.5, 0, Math.PI*2); ctx.fillStyle = '#fff3c4'; ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '700 12px Nunito'; ctx.textAlign = 'center';
+  ctx.fillText(G.hasKey ? 'BOTH STAND HERE' : 'TREASURE — NEED KEY', CHEST.x, CHEST.y + 42);
+
+  // pickups
+  G.pickups.forEach(function(pk){
+    if(pk.taken) return;
+    var bobY = Math.sin(pk.bob || 0) * 3;
+    if(pk.kind === 'coin'){
+      ctx.fillStyle = '#e9b949'; ctx.beginPath(); ctx.arc(pk.x, pk.y+bobY, 9, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#7a5200'; ctx.font = '800 11px Nunito'; ctx.textAlign='center'; ctx.fillText('$', pk.x, pk.y+bobY+4);
+    } else if(pk.kind === 'heart'){
+      ctx.fillStyle = '#e5486c';
+      ctx.beginPath(); ctx.moveTo(pk.x, pk.y+8+bobY);
+      ctx.bezierCurveTo(pk.x-13, pk.y-3+bobY, pk.x-7, pk.y-13+bobY, pk.x, pk.y-5+bobY);
+      ctx.bezierCurveTo(pk.x+7, pk.y-13+bobY, pk.x+13, pk.y-3+bobY, pk.x, pk.y+8+bobY); ctx.fill();
+    } else if(pk.kind === 'key'){
+      ctx.save(); ctx.translate(pk.x, pk.y+bobY); ctx.rotate(-0.6);
+      ctx.strokeStyle = '#e9b949'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(-6, 4, 6, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-1, -1); ctx.lineTo(13, -13); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(13, -3); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#fff7d6'; ctx.font = '800 11px Nunito'; ctx.textAlign='center'; ctx.fillText('GOLDEN KEY', pk.x, pk.y + 30);
+    }
+  });
+
+  // enemies
+  G.enemies.forEach(function(e){ drawEnemy(e); });
+  // players (draw P2 first)
+  drawPlayer(G.players[1], 1);
+  drawPlayer(G.players[0], 0);
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function drawEnemy(e){
+  ctx.save(); ctx.translate(e.x, e.y);
+  if(e.type === 'boss'){
+    ctx.fillStyle = e.flash > 0.3 ? '#ffb3a0' : '#d9482f';
+    ctx.beginPath(); ctx.ellipse(0, 2, e.r, e.r*0.78, 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#a52f1c'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-e.r-10,-8); ctx.lineTo(-e.r+2,0); ctx.moveTo(e.r+10,-8); ctx.lineTo(e.r-2,0); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-9,-8,6,0,Math.PI*2); ctx.arc(9,-8,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(-9,-8,2.6,0,Math.PI*2); ctx.arc(9,-8,2.6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#3d0d04'; ctx.fillRect(-8, 6, 16, 4);
+  } else {
+    var sq = Math.sin(Date.now()/280 + e.x) * 2;
+    ctx.fillStyle = e.flash > 0.3 ? '#d9ffd9' : '#57c96b';
+    ctx.beginPath(); ctx.ellipse(0, 2, e.r, e.r*0.82 + sq*0.4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#3da34f'; ctx.beginPath(); ctx.ellipse(0, 7, e.r*0.7, e.r*0.4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-6,-4,4.6,0,Math.PI*2); ctx.arc(6,-4,4.6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#14240f'; ctx.beginPath(); ctx.arc(-6,-4,2.2,0,Math.PI*2); ctx.arc(6,-4,2.2,0,Math.PI*2); ctx.fill();
+  }
+  // hp bar
+  if(e.hp < e.maxHp){
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-e.r, -e.r-13, e.r*2, 5);
+    ctx.fillStyle = '#ff5b74'; ctx.fillRect(-e.r, -e.r-13, e.r*2*(e.hp/e.maxHp), 5);
+  }
+  ctx.restore();
+}
+function drawPlayer(p, idx){
+  ctx.save(); ctx.translate(p.x, p.y);
+  if(p.down){
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = p.shirt; ctx.beginPath(); ctx.ellipse(0, 6, 19, 9, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(-16, 2, 8, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+    // revive ring
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 2, 27, 0, Math.PI*2); ctx.stroke();
+    if(p.revive > 0){ ctx.strokeStyle = '#7ee2a0'; ctx.beginPath(); ctx.arc(0, 2, 27, -Math.PI/2, -Math.PI/2 + Math.PI*2*(p.revive/2)); ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.font = '800 11px Nunito'; ctx.textAlign = 'center'; ctx.fillText('DOWN — HELP!', 0, -30);
+    ctx.restore(); return;
+  }
+  // sword swing
+  if(p.swing > 0){
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(p.face*10, 0, 30, p.face > 0 ? -0.9 : Math.PI-0.9+0.0, p.face > 0 ? 0.9 : Math.PI+0.9, false); ctx.stroke();
+  }
+  // body
+  ctx.fillStyle = p.shirt; roundRect(-11, -2, 22, 20, 8); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-11, 12, 22, 6);
+  // head
+  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, -12, 11, 0, Math.PI*2); ctx.fill();
+  // hair
+  ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(0, -16, 11, Math.PI, Math.PI*2); ctx.fill(); ctx.fillRect(-11, -17, 22, 4);
+  if(idx === 1){
+    // crescent moon hairpin for player 2
+    ctx.fillStyle = '#e9b949';
+    ctx.beginPath(); ctx.arc(9, -19, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(11.5, -20.5, 4.2, 0, Math.PI*2); ctx.fill();
+  }
+  // eyes
+  ctx.fillStyle = '#1c1710';
+  ctx.beginPath(); ctx.arc(-4 + p.face*1.5, -11, 1.6, 0, Math.PI*2); ctx.arc(4 + p.face*1.5, -11, 1.6, 0, Math.PI*2); ctx.fill();
+  // sword in hand
+  ctx.strokeStyle = '#d7dde3'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(p.face*12, 6); ctx.lineTo(p.face*24, p.swing > 0 ? -6 : 12); ctx.stroke();
+  ctx.strokeStyle = '#7c4a1e'; ctx.beginPath(); ctx.moveTo(p.face*10, 8); ctx.lineTo(p.face*13, 5); ctx.stroke();
+  // name
+  ctx.fillStyle = 'rgba(6,25,20,.72)';
+  var label = (idx === myIndex && mode !== 'solo' && mode !== 'idle') ? p.name + ' (you)' : p.name;
+  ctx.font = '800 11px Nunito';
+  var tw = ctx.measureText(label).width + 12;
+  roundRect(-tw/2, -42, tw, 16, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, 0, -30.5);
+  ctx.restore();
+}
+
+/* ============ Main loop ============ */
+var last = performance.now(), sendTimer = 0, guestSendTimer = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  var dt = Math.min(0.05, (now - last)/1000); last = now;
+  if(G.running && (mode === 'solo' || mode === 'host')){
+    update(dt);
+    if(mode === 'host' && conn && conn.open){
+      sendTimer += dt;
+      if(sendTimer > 0.07){ sendTimer = 0; try{ conn.send(snapshot()); }catch(e){} }
+    }
+  }
+  if(G.running && mode === 'guest' && conn && conn.open){
+    guestSendTimer += dt;
+    if(guestSendTimer > 0.05){
+      guestSendTimer = 0;
+      try{ conn.send({t:'input', dx:localInput(1).dx, dy:localInput(1).dy, attack:attackQueued}); }catch(e){}
+      attackQueued = false;
+    }
+    G.elapsed += dt;
+  }
+  draw();
+  updateHud();
+}
+
+/* ============ Toolbar ============ */
+document.getElementById('btnRestart').addEventListener('click', function(){
+  if(mode === 'guest'){ toast('Only Player 1 (the host) can restart', 2200); return; }
+  if(mode === 'idle'){ document.getElementById('btnSolo').click(); return; }
+  var m = mode; startGame(m === 'host' ? 'host' : 'solo');
+  if(m === 'host' && conn && conn.open) conn.send({t:'toast', msg:'Adventure restarted!'});
+});
+document.getElementById('btnEnd').addEventListener('click', backToLobby);
+document.getElementById('btnAgain').addEventListener('click', function(){
+  if(mode === 'guest'){ toast('Waiting for Player 1 to restart…', 2200); return; }
+  startGame(mode === 'host' ? 'host' : 'solo');
+});
+document.getElementById('btnLobby').addEventListener('click', backToLobby);
+document.getElementById('btnSound').addEventListener('click', function(){
+  soundOn = !soundOn;
+  this.textContent = 'Sound: ' + (soundOn ? 'On' : 'Off');
+  if(soundOn) sCoin();
+});
+document.getElementById('inputCode').addEventListener('keydown', function(e){ if(e.key === 'Enter') document.getElementById('btnJoin').click(); });
+
+/* init */
+spawnWorld();
+syncNames();
+updateHud();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
