@@ -92,7 +92,7 @@
   .status.err{color:var(--danger)}
   .status.ok{color:var(--teal-dark)}
   /* Touch controls */
-  .touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px 14px;pointer-events:none}
+  .touch{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px 14px;pointer-events:none}
   .stage.playing .touch{display:flex}
   .joy{width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.35);position:relative;pointer-events:auto;touch-action:none;flex:none}
   .joy-knob{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.85);position:absolute;left:33px;top:33px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
@@ -102,7 +102,8 @@
   .bomb-btn{width:64px;height:64px;border-radius:50%;background:#23232b;border:3px solid rgba(255,255,255,.6);color:#fff;font-weight:800;font-family:"Baloo 2";font-size:13px;pointer-events:auto;touch-action:none;box-shadow:0 8px 20px rgba(0,0,0,.35);flex:none}
   .bomb-btn:active{background:#000}
   /* Player 2's own touch controls — coral, right-hand side, fully independent of P1 */
-  .touch-side{display:flex;gap:10px;align-items:flex-end;pointer-events:none}
+  .touch-side{display:flex;gap:10px;align-items:flex-end;pointer-events:none;min-width:0}
+  .touch-actions{min-width:0}
   .touch-side.p2-side{flex-direction:row}
   .joy-p2{border-color:rgba(240,118,90,.75);background:rgba(224,90,58,.20)}
   .joy-p2 .joy-knob{background:#f0765a;left:33px;top:33px}
@@ -122,14 +123,14 @@
   .stage.is-host .touch-side.p1-side{flex:1 1 auto;width:100%;justify-content:space-between}
   .stage.is-guest .touch-side.p2-side{flex:1 1 auto;width:100%;justify-content:space-between;flex-direction:row-reverse}
   @media (max-width:640px){
-    .joy{width:94px;height:94px}
-    .joy-knob{width:44px;height:44px;left:25px;top:25px}
-    .joy-p2 .joy-knob{left:25px;top:25px}
-    .attack-btn{width:68px;height:68px;font-size:13px}
-    .bomb-btn{width:54px;height:54px;font-size:11px}
+    .joy{width:80px;height:80px}
+    .joy-knob{width:38px;height:38px;left:21px;top:21px}
+    .joy-p2 .joy-knob{left:21px;top:21px}
+    .attack-btn{width:60px;height:60px;font-size:12px}
+    .bomb-btn{width:48px;height:48px;font-size:10px}
     .touch{padding:0 8px 10px}
-    .touch-side{gap:6px}
-    .touch-label{font-size:10px;padding:3px 7px}
+    .touch-side{gap:4px}
+    .touch-label{font-size:10px;padding:3px 7px;max-width:70px;overflow:hidden;text-overflow:ellipsis}
   }
   .btn-bomb{background:#23232b !important;color:#fff !important;border-color:#23232b !important}
   .btn-upgrade{background:var(--gold-bg) !important;color:var(--ink) !important;border-color:var(--gold) !important}
@@ -168,7 +169,7 @@
   .btn-kiss{background:#e5486c;color:#fff}
   .btn-kiss-toolbar{background:#e5486c !important;color:#fff !important;border-color:#e5486c !important}
   /* Kiss burst */
-  .kiss-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+  .kiss-layer{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;overflow:hidden;z-index:9}
   .kiss-particle{position:absolute;bottom:38%;transform:translate(-50%,0);pointer-events:none;animation:kissFloat 2.4s ease-out forwards;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.25);will-change:transform,opacity}
   @keyframes kissFloat{
     0%{opacity:0;transform:translate(-50%,20px) scale(.5) rotate(0deg)}
@@ -546,6 +547,26 @@ function setupJoystick(joyId, knobId, vec){
   if(bb2) bb2.addEventListener('pointerdown', function(e){ e.preventDefault(); bombQueued2 = true; });
 })();
 
+/* ============ Role controls visibility ============
+   Which touch controls a phone shows is decided HERE, in JS, with inline
+   styles — not by CSS classes alone. Online, each phone shows ONLY its own
+   player's set: host phone = P1's teal set, guest phone = P2's coral set.
+   Solo shows both for two people sharing one screen. applyRoleControls()
+   runs at game start and is re-asserted every frame while a game is live,
+   so the joining player's controls cannot silently vanish mid-room. */
+var touchEl = document.querySelector('.touch');
+var p1SideEl = document.querySelector('.touch-side.p1-side');
+var p2SideEl = document.querySelector('.touch-side.p2-side');
+function setDisp(el, v){ if(el && el.style.display !== v) el.style.display = v; }
+function applyRoleControls(){
+  if(!touchEl) return;
+  if(!G.running){ setDisp(touchEl, 'none'); return; }
+  setDisp(touchEl, 'flex');
+  if(mode === 'guest'){ setDisp(p1SideEl, 'none'); setDisp(p2SideEl, 'flex'); }
+  else if(mode === 'host'){ setDisp(p1SideEl, 'flex'); setDisp(p2SideEl, 'none'); }
+  else { setDisp(p1SideEl, 'flex'); setDisp(p2SideEl, 'flex'); }
+}
+
 /* ============ Networking (PeerJS / WebRTC) ============ */
 var mode = 'idle'; // idle | solo | host | guest
 var peer = null, conn = null;
@@ -580,6 +601,7 @@ function startGame(m){
   stage.classList.toggle('is-guest', m === 'guest');
   stage.classList.toggle('is-host', m === 'host');
   stage.classList.toggle('is-solo', m === 'solo');
+  applyRoleControls();
   var tl1 = document.getElementById('touchLabel1'), tl2 = document.getElementById('touchLabel2');
   if(tl1) tl1.textContent = (m === 'host' ? 'YOU · P1 · ' : 'P1 · ') + G.players[0].name.toUpperCase();
   if(tl2) tl2.textContent = (m === 'guest' ? 'YOU · P2 · ' : 'P2 · ') + G.players[1].name.toUpperCase();
@@ -591,6 +613,7 @@ function startGame(m){
 function endGame(won){
   G.over = true; G.won = won; G.running = false;
   stage.classList.remove('playing');
+  applyRoleControls();
   document.getElementById('endEmoji').textContent = won ? '🏆' : '💀';
   document.getElementById('endTitle').textContent = won ? 'You found the treasure — together!' : 'The island wins this time';
   document.getElementById('endText').textContent = won
@@ -611,6 +634,7 @@ function backToLobby(){
   stage.classList.remove('is-guest');
   stage.classList.remove('is-host');
   stage.classList.remove('is-solo');
+  applyRoleControls();
   document.getElementById('endOverlay').hidden = true;
   document.getElementById('lobby').hidden = false;
   document.getElementById('roomCodeBox').classList.remove('show');
@@ -640,6 +664,16 @@ document.getElementById('btnCreate').addEventListener('click', function(){
       myIndex = 0;
       startGame('host');
       conn.send({t:'names', n1:G.players[0].name, n2:G.players[1].name});
+      // Re-send the start message a few times: if the first one is dropped
+      // in the connection handshake, the joining phone would sit in the
+      // lobby with no game and no controls. The guest ignores repeats
+      // once her game is running.
+      var namesResends = 0;
+      var namesTimer = setInterval(function(){
+        namesResends++;
+        if(namesResends > 5 || !conn || !conn.open){ clearInterval(namesTimer); return; }
+        try{ conn.send({t:'names', n1:G.players[0].name, n2:G.players[1].name}); }catch(e){ clearInterval(namesTimer); }
+      }, 700);
     });
     conn.on('data', function(d){
       if(!d) return;
@@ -672,8 +706,15 @@ document.getElementById('btnJoin').addEventListener('click', function(){
         document.getElementById('inputName1').value = d.n1;
         document.getElementById('inputName2').value = d.n2;
         if(mode !== 'guest') startGame('guest');
+        else { G.players[0].name = d.n1; G.players[1].name = d.n2; syncNames(); }
       }
-      if(d.t === 'state') applySnapshot(d);
+      if(d.t === 'state'){
+        // Safety net: if the start message never arrived but the host is
+        // already streaming the game, join it now — Player 2 lands in the
+        // game with her own controls instead of a frozen lobby.
+        if(mode === 'idle'){ myIndex = 1; startGame('guest'); }
+        applySnapshot(d);
+      }
       if(d.t === 'end'){
         G.coins = d.coins; G.elapsed = d.elapsed; G.foesBeaten = d.foes;
         endGame(d.won);
@@ -1154,6 +1195,7 @@ var last = performance.now(), sendTimer = 0, guestSendTimer = 0;
 function loop(now){
   requestAnimationFrame(loop);
   var dt = Math.min(0.05, (now - last)/1000); last = now;
+  applyRoleControls(); // keep this phone's own controls on screen for the whole game
   if(G.running && (mode === 'solo' || mode === 'host')){
     update(dt);
     if(mode === 'host' && conn && conn.open){
