@@ -101,11 +101,36 @@
   .touch-actions{display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
   .bomb-btn{width:64px;height:64px;border-radius:50%;background:#23232b;border:3px solid rgba(255,255,255,.6);color:#fff;font-weight:800;font-family:"Baloo 2";font-size:13px;pointer-events:auto;touch-action:none;box-shadow:0 8px 20px rgba(0,0,0,.35);flex:none}
   .bomb-btn:active{background:#000}
+  /* Player 2's own touch controls — coral, right-hand side, fully independent of P1 */
+  .touch-side{display:flex;gap:10px;align-items:flex-end;pointer-events:none}
+  .touch-side.p2-side{flex-direction:row}
+  .joy-p2{border-color:rgba(240,118,90,.75);background:rgba(224,90,58,.20)}
+  .joy-p2 .joy-knob{background:#f0765a;left:33px;top:33px}
+  .attack-btn-p2{background:#e05a3a;border-color:rgba(255,255,255,.65)}
+  .attack-btn-p2:active{background:#b93f24}
+  .touch-label{font-family:"Baloo 2";font-weight:800;font-size:11px;letter-spacing:.05em;color:#fff;background:rgba(8,25,36,.78);border-radius:999px;padding:4px 9px;white-space:nowrap;pointer-events:none}
+  .touch-label.p1-label{background:rgba(15,118,110,.92)}
+  .touch-label.p2-label{background:rgba(224,90,58,.95)}
+  /* On the guest phone, Player 2 IS the local player: hide P1's set, hers stays */
+  .stage.is-guest .touch-side.p1-side{display:none}
+  .stage.is-guest .touch{justify-content:flex-end}
+  @media (max-width:640px){
+    .joy{width:94px;height:94px}
+    .joy-knob{width:44px;height:44px;left:25px;top:25px}
+    .joy-p2 .joy-knob{left:25px;top:25px}
+    .attack-btn{width:68px;height:68px;font-size:13px}
+    .bomb-btn{width:54px;height:54px;font-size:11px}
+    .touch{padding:0 8px 10px}
+    .touch-side{gap:6px}
+    .touch-label{font-size:10px;padding:3px 7px}
+  }
   .btn-bomb{background:#23232b !important;color:#fff !important;border-color:#23232b !important}
   .btn-upgrade{background:var(--gold-bg) !important;color:var(--ink) !important;border-color:var(--gold) !important}
   .stat.weapon{background:#e9b949;color:#231a00}
   button:disabled{opacity:.55;cursor:not-allowed}
-  @media (hover:hover) and (pointer:fine){ .touch{display:none !important} }
+  /* On-screen controls stay visible during play on every device — both players
+     need their own move stick + attack button, mouse users included. */
+  @media (hover:hover) and (pointer:fine){ .stage.playing .touch{opacity:.96} }
   /* Toast */
   .toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(8,25,36,.92);color:#fff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;z-index:5}
   .toast.show{opacity:1}
@@ -246,12 +271,25 @@
     </div>
     <div class="kiss-layer" id="kissLayer" aria-hidden="true"></div>
 
-    <!-- Touch controls -->
+    <!-- Touch controls — each adventurer gets their OWN move stick + attack + bomb.
+         P1 (teal, left) controls Adventurer 1; P2 (coral, right) controls Adventurer 2.
+         On two phones, the guest phone shows only the coral P2 set — that's hers. -->
     <div class="touch" aria-hidden="false">
-      <div class="joy" id="joy"><div class="joy-knob" id="joyKnob"></div></div>
-      <div class="touch-actions">
-        <button class="bomb-btn" id="bombBtn" type="button">💣 BOMB</button>
-        <button class="attack-btn" id="attackBtn" type="button">ATTACK</button>
+      <div class="touch-side p1-side">
+        <div class="joy joy-p1" id="joy" role="button" aria-label="Move Adventurer 1"><div class="joy-knob" id="joyKnob"></div></div>
+        <div class="touch-actions">
+          <span class="touch-label p1-label" id="touchLabel1">P1 · MOVE + FIGHT</span>
+          <button class="bomb-btn" id="bombBtn" type="button" aria-label="Adventurer 1 bomb">💣 BOMB</button>
+          <button class="attack-btn" id="attackBtn" type="button" aria-label="Adventurer 1 attack">ATTACK</button>
+        </div>
+      </div>
+      <div class="touch-side p2-side">
+        <div class="touch-actions">
+          <span class="touch-label p2-label" id="touchLabel2">P2 · MOVE + FIGHT</span>
+          <button class="bomb-btn" id="bombBtn2" type="button" aria-label="Adventurer 2 bomb">💣 BOMB</button>
+          <button class="attack-btn attack-btn-p2" id="attackBtn2" type="button" aria-label="Adventurer 2 attack">ATTACK</button>
+        </div>
+        <div class="joy joy-p2" id="joy2" role="button" aria-label="Move Adventurer 2"><div class="joy-knob" id="joyKnob2"></div></div>
       </div>
     </div>
 
@@ -287,7 +325,7 @@
       <h3>How two phones connect</h3>
       <ol>
         <li><span class="num">1</span><span><strong>Player 1</strong> taps <em>Create a room</em> and gets a 4-letter code.</span></li>
-        <li><span class="num">2</span><span><strong>Player 2</strong> opens this same page on their phone, types the code, taps <em>Join room</em>.</span></li>
+        <li><span class="num">2</span><span><strong>Player 2</strong> opens this same page on their phone, types the code, taps <em>Join room</em>. Her phone then shows her own coral P2 thumbstick + ATTACK button — those move and fight as Adventurer 2.</span></li>
         <li><span class="num">3</span><span><strong>You're live.</strong> <span class="txt">You see each other move and fight in real time. If the connection drops, finish solo — your partner is taken over by the game.</span></span></li>
       </ol>
       <p class="note">Live play uses a direct phone-to-phone connection (WebRTC via PeerJS) — no account, no sign-up. Both phones just need internet.</p>
@@ -301,7 +339,7 @@
         <li><span class="qico" style="background:#e8e8ee"><svg viewBox="0 0 24 24" fill="#23232b"><circle cx="10" cy="14" r="7"/><path d="M14 8c1-2 3-3 5-3" stroke="#b8860b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span><span><strong>Bombs: blast the swarm</strong> <span class="txt">— tap 💣 Bomb (or press <kbd>B</kbd>) to deal 4 damage to every monster within a big radius around you and knock them back. You each start with 2 bombs; beaten monsters sometimes drop more (max 5 each), and hearts now drop a little more often too.</span></span></li>
         <li><span class="qico" style="background:#fde3dc"><svg viewBox="0 0 24 24" fill="#e05a3a"><path d="M12 3c5 0 8 3.6 8 8.2 0 2.5-1 4-2 5.8-.3.6-1.2.5-1.5-.1-.4-.9-1-1.4-1.8-1.4s-1.3.6-1.7 1.4c-.3.6-1.2.7-1.5.1-.4-.8-1-1.3-1.8-1.3s-1.4.5-1.8 1.3c-.3.6-1.2.5-1.5-.1C5 15.2 4 13.7 4 11.2 4 6.6 7 3 12 3Z"/></svg></span><span><strong>Fight together</strong> <span class="txt">— slimes chase whoever is closest. If your partner falls, stand next to them to bring them back.</span></span></li>
         <li><span class="qico" style="background:#d9f2e4"><svg viewBox="0 0 24 24" fill="#147a68"><path d="M4 10a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z"/><path d="M4 12h16M12 12v3"/><path d="M3 8c1.5-3 5-5 9-5s7.5 2 9 5H3Z"/></svg></span><span><strong>Open the chest together</strong> <span class="txt">— both of you must stand at the treasure chest in the cave, top-right, with the key.</span></span></li>
-        <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Controls</strong> <span class="txt">— phone: left thumbstick + ATTACK and 💣 BOMB buttons. Computer: <kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd> to move, <kbd>Space</kbd> to attack, <kbd>B</kbd> for a bomb, <kbd>U</kbd> to upgrade the sword. Player 2 on one keyboard: <kbd>I J K L</kbd> + <kbd>Enter</kbd> to attack, <kbd>M</kbd> for a bomb.</span></span></li>
+        <li><span class="qico" style="background:#ffe1e8"><svg viewBox="0 0 24 24" fill="#e5486c"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg></span><span><strong>Controls — both players have their own</strong> <span class="txt">— Adventurer 1 (teal, left): left thumbstick + ATTACK and 💣 BOMB buttons. Adventurer 2 (coral, right): her OWN right thumbstick + her own ATTACK and 💣 BOMB buttons — on the same screen she plays with those; on two phones, her phone shows the coral P2 controls and they drive her character live. Computer: Player 1 <kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd> to move, <kbd>Space</kbd> to attack, <kbd>B</kbd> for a bomb, <kbd>U</kbd> to upgrade the sword. Player 2 on one keyboard: <kbd>I J K L</kbd> to move + <kbd>Enter</kbd> to attack, <kbd>M</kbd> for a bomb.</span></span></li>
       </ul>
     </section>
   </div>
@@ -412,9 +450,12 @@ function spawnWorld(){
 
 /* ============ Input ============ */
 var keys = {};
-var joyVec = {x:0,y:0};
+var joyVec = {x:0,y:0};   // Player 1's thumbstick
+var joyVec2 = {x:0,y:0};  // Player 2's OWN thumbstick (coral, right side)
 var attackQueued = false;
 var bombQueued = false;
+var attackQueued2 = false; // Player 2's OWN attack button
+var bombQueued2 = false;   // Player 2's OWN bomb button
 var upgradeQueued = false;
 document.addEventListener('keydown', function(e){
   keys[e.key.toLowerCase()] = true;
@@ -434,40 +475,65 @@ function localInput(playerIdx){
     if(keys['s'] || keys['arrowdown']) dy += 1;
     dx += joyVec.x; dy += joyVec.y;
   } else {
-    // second keyboard player (same-device fallback)
+    // Player 2: her OWN thumbstick + attack/bomb buttons, plus her keyboard
+    // (I J K L to move, Enter to attack, M for a bomb) on a shared keyboard.
     if(keys['j']) dx -= 1;
     if(keys['l']) dx += 1;
     if(keys['i']) dy -= 1;
     if(keys['k']) dy += 1;
-    dx += joyVec.x; dy += joyVec.y;
+    dx += joyVec2.x; dy += joyVec2.y;
   }
   var len = Math.hypot(dx,dy);
   if(len > 1){ dx/=len; dy/=len; }
-  var atk = attackQueued || !!keys[' '] || (playerIdx===1 && !!keys['enter']);
-  var bomb = bombQueued || (playerIdx===1 && !!keys['m']);
+  var atk = playerIdx === 1
+    ? (attackQueued2 || !!keys['enter'])
+    : (attackQueued || !!keys[' ']);
+  var bomb = playerIdx === 1
+    ? (bombQueued2 || !!keys['m'])
+    : bombQueued;
   return {dx:dx, dy:dy, attack:atk, bomb:bomb, upgrade:upgradeQueued};
 }
+// True while a human is driving Adventurer 2 on THIS device (her stick,
+// her buttons, or her keyboard keys) — used to hand her character over
+// from the AI / leave the network input alone when nobody local is playing her.
+function p2LocalActive(){
+  return Math.hypot(joyVec2.x, joyVec2.y) > 0.12 || attackQueued2 || bombQueued2
+    || !!(keys['i'] || keys['j'] || keys['k'] || keys['l'] || keys['enter'] || keys['m']);
+}
 
-/* Joystick */
-(function(){
-  var joy = document.getElementById('joy'), knob = document.getElementById('joyKnob');
+/* Joysticks — one per adventurer, each driving only its own character */
+function setupJoystick(joyId, knobId, vec){
+  var joy = document.getElementById(joyId), knob = document.getElementById(knobId);
+  if(!joy || !knob) return;
   var active = null;
-  function setKnob(dx,dy){ knob.style.left = (33+dx*30)+'px'; knob.style.top = (33+dy*30)+'px'; }
+  function setKnob(dx,dy){
+    var base = (joy.clientWidth - knob.clientWidth) / 2;
+    var range = joy.clientWidth/2 - knob.clientWidth/2 - 4;
+    knob.style.left = (base + dx*range)+'px'; knob.style.top = (base + dy*range)+'px';
+  }
   function handle(e){
     var r = joy.getBoundingClientRect();
     var cx = r.left + r.width/2, cy = r.top + r.height/2;
     var dx = (e.clientX-cx)/(r.width/2), dy = (e.clientY-cy)/(r.height/2);
     var l = Math.hypot(dx,dy); if(l>1){dx/=l;dy/=l;}
-    joyVec.x = dx; joyVec.y = dy; setKnob(dx,dy);
+    vec.x = dx; vec.y = dy; setKnob(dx,dy);
   }
-  joy.addEventListener('pointerdown', function(e){ active = e.pointerId; joy.setPointerCapture(active); handle(e); });
+  joy.addEventListener('pointerdown', function(e){ e.preventDefault(); active = e.pointerId; try{ joy.setPointerCapture(active); }catch(err){} handle(e); });
   joy.addEventListener('pointermove', function(e){ if(e.pointerId===active) handle(e); });
-  function end(e){ if(e.pointerId===active){ active=null; joyVec.x=0; joyVec.y=0; setKnob(0,0); } }
+  function end(e){ if(e.pointerId===active){ active=null; vec.x=0; vec.y=0; setKnob(0,0); } }
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+}
+(function(){
+  setupJoystick('joy', 'joyKnob', joyVec);     // Player 1 — teal, left
+  setupJoystick('joy2', 'joyKnob2', joyVec2);  // Player 2 — coral, right
   var ab = document.getElementById('attackBtn');
   ab.addEventListener('pointerdown', function(e){ e.preventDefault(); attackQueued = true; });
   var bb = document.getElementById('bombBtn');
   if(bb) bb.addEventListener('pointerdown', function(e){ e.preventDefault(); bombQueued = true; });
+  var ab2 = document.getElementById('attackBtn2');
+  if(ab2) ab2.addEventListener('pointerdown', function(e){ e.preventDefault(); attackQueued2 = true; });
+  var bb2 = document.getElementById('bombBtn2');
+  if(bb2) bb2.addEventListener('pointerdown', function(e){ e.preventDefault(); bombQueued2 = true; });
 })();
 
 /* ============ Networking (PeerJS / WebRTC) ============ */
@@ -499,6 +565,11 @@ function startGame(m){
   document.getElementById('lobby').hidden = true;
   document.getElementById('endOverlay').hidden = true;
   stage.classList.add('playing');
+  // Guest phone = Player 2's phone: show only her coral controls, labelled as hers.
+  stage.classList.toggle('is-guest', m === 'guest');
+  var tl1 = document.getElementById('touchLabel1'), tl2 = document.getElementById('touchLabel2');
+  if(tl1) tl1.textContent = 'P1 · ' + G.players[0].name.toUpperCase();
+  if(tl2) tl2.textContent = (m === 'guest' ? 'YOU · P2 · ' : 'P2 · ') + G.players[1].name.toUpperCase();
   try{ stage.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){}
   syncNames();
   toast(m === 'guest' ? 'Connected! You are ' + G.players[1].name : 'Adventure started — collect coins to upgrade your sword, press B / 💣 for a bomb, and beat the Boss Crab to unseal the golden key!', 3400);
@@ -524,6 +595,7 @@ function endGame(won){
 function backToLobby(){
   G.running = false; G.over = false;
   stage.classList.remove('playing');
+  stage.classList.remove('is-guest');
   document.getElementById('endOverlay').hidden = true;
   document.getElementById('lobby').hidden = false;
   document.getElementById('roomCodeBox').classList.remove('show');
@@ -706,8 +778,10 @@ function update(dt){
   var inputs;
   if(mode === 'host') inputs = [localInput(0), remoteInput];
   else inputs = [localInput(0), aiInput(G.players[1], G.players[0])];
-  // same-device second keyboard player can override AI when keys pressed
-  if(mode === 'solo' && (keys['i']||keys['j']||keys['k']||keys['l']||keys['enter'])) inputs[1] = localInput(1);
+  // Player 2 playing on THIS device — her own coral thumbstick, ATTACK and
+  // BOMB buttons, or her I J K L + Enter + M keys — takes over Adventurer 2
+  // from the AI (solo) or alongside the phone connection (host, same screen).
+  if((mode === 'solo' || mode === 'host') && p2LocalActive()) inputs[1] = localInput(1);
 
   // Team sword upgrade (either player can spend the shared coins)
   if((inputs[0] && inputs[0].upgrade) || (inputs[1] && inputs[1].upgrade)) tryUpgrade(0);
@@ -756,7 +830,9 @@ function update(dt){
   });
   attackQueued = false;
   bombQueued = false;
-  if(mode === 'host') remoteInput.bomb = false;
+  attackQueued2 = false;
+  bombQueued2 = false;
+  if(mode === 'host'){ remoteInput.bomb = false; remoteInput.attack = false; }
 
   // enemies
   G.enemies = G.enemies.filter(function(e){ return e.hp > 0 || e.flash > -0.5; });
@@ -877,7 +953,8 @@ function updateHud(){
   }
   var bb1 = document.getElementById('btnBomb'); if(bb1) bb1.textContent = '💣 Bomb (× ' + (me ? me.bombs : 0) + ')';
   var bb2 = document.getElementById('btnBombStage'); if(bb2) bb2.textContent = '💣 Bomb × ' + (me ? me.bombs : 0);
-  var bb3 = document.getElementById('bombBtn'); if(bb3) bb3.textContent = '💣 ' + (me ? me.bombs : 0);
+  var bb3 = document.getElementById('bombBtn'); if(bb3) bb3.textContent = '💣 ' + (G.players[0] ? G.players[0].bombs : 0);
+  var bb4 = document.getElementById('bombBtn2'); if(bb4) bb4.textContent = '💣 ' + (G.players[1] ? G.players[1].bombs : 0);
 }
 setInterval(function(){ document.getElementById('timer').textContent = fmtTime(G.elapsed); }, 500);
 
@@ -1072,9 +1149,12 @@ function loop(now){
     guestSendTimer += dt;
     if(guestSendTimer > 0.05){
       guestSendTimer = 0;
+      // Player 2's phone sends HER controls: her coral thumbstick (joyVec2),
+      // her ATTACK button and her BOMB button — read through localInput(1).
       var li = localInput(1);
-      try{ conn.send({t:'input', dx:li.dx, dy:li.dy, attack:attackQueued, bomb:bombQueued, upgrade:upgradeQueued}); }catch(e){}
+      try{ conn.send({t:'input', dx:li.dx, dy:li.dy, attack:li.attack, bomb:li.bomb, upgrade:li.upgrade}); }catch(e){}
       attackQueued = false; bombQueued = false; upgradeQueued = false;
+      attackQueued2 = false; bombQueued2 = false;
     }
     G.elapsed += dt;
   }
